@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>vivere</title>
+<style>
+*{box-sizing:border-box}
+:root{--blue:#607cff;--purple:#9675ff;--teal:#47b6c5;--unsure:#9589c9;--rose:#e17f91}
+body{margin:0;width:100%;height:100vh;min-height:0;display:flex;overflow:hidden;color:#f4f6ff;font:15px Arial,sans-serif;background-color:#070912;background-image:radial-gradient(1px 1px at 12% 18%,#ffffffb0 50%,transparent 100%),radial-gradient(1px 1px at 78% 12%,#ffffff80 50%,transparent 100%),radial-gradient(1.5px 1.5px at 42% 64%,#a7b8ff80 50%,transparent 100%),radial-gradient(1px 1px at 91% 76%,#ffffff90 50%,transparent 100%),radial-gradient(1px 1px at 28% 88%,#a7b8ff70 50%,transparent 100%),radial-gradient(ellipse at 50% 0%,#131a30 0%,#070912 65%)}
+h1,h2{font-family:"Times New Roman",serif;color:#f5f6ff}
+h1{font-size:28px;letter-spacing:.04em;margin:0 0 26px}
+h2{margin:0 0 12px}
+nav{width:194px;flex:none;padding:24px 15px;background:linear-gradient(145deg,#ffffff1c,#ffffff08);border-right:1px solid #ffffff22;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);box-shadow:8px 0 32px #0005;font-size:15px}
+nav p{padding:11px 12px;margin:5px 0;border:1px solid transparent;border-radius:12px;color:#c4c9dc;opacity:.8;cursor:pointer;transition:background .18s,border-color .18s,opacity .18s}
+nav p:hover{opacity:1;background:#ffffff12}
+nav p.on{opacity:1;color:#fff;font-weight:bold;background:linear-gradient(120deg,#ffffff26,#ffffff0c);border-color:#ffffff30;box-shadow:inset 0 1px #ffffff21,0 8px 20px #0003}
+main{flex:1;min-width:0;padding:26px 22px;overflow:auto;background:linear-gradient(135deg,#080b16a8,#0d1020a1)}
+#graph-panel{width:clamp(300px,32vw,430px);flex:none;padding:18px 18px 20px;border-left:1px solid #ffffff16;background:linear-gradient(155deg,#ffffff08,#ffffff02);overflow:hidden}
+#graph-panel h2{font:20px "Times New Roman",serif;letter-spacing:.03em;margin:0}
+#graph{height:calc(100vh - 132px);overflow:auto;scrollbar-color:#ffffff32 transparent}
+.tree-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.tree-zoom{display:flex;gap:5px}.tree-zoom button{min-width:34px;padding:5px 8px;background:#ffffff0d}
+.tree-legend{display:flex;flex-wrap:wrap;gap:6px 12px;margin:0 0 12px;color:#aeb6cf;font-size:11px}
+.tree-legend span{display:flex;align-items:center;gap:5px}
+.tree-key{width:9px;height:9px;border-radius:50%;display:inline-block}
+.key-primary{background:var(--blue)}.key-personal{background:var(--purple)}.key-action{background:var(--teal)}.key-unsure{background:var(--unsure)}.key-avoid{background:var(--rose)}
+.cols{display:flex;gap:16px}.left{flex:1;min-width:0}
+.pan{display:flex;flex-direction:column;gap:8px}
+.pan-tools{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+#add-form{display:flex;align-items:center;gap:7px;flex:1;min-width:220px}
+#new{max-width:320px;flex:1}
+#add-goal{background:linear-gradient(145deg,#536de1,#3d4eaa);font-weight:700}
+#cards{flex:1;display:flex;gap:16px;overflow-x:auto;padding:14px;border:1px solid #ffffff20;border-radius:18px;background:#080b15a8;scroll-behavior:smooth;scrollbar-color:#ffffff32 transparent}
+.card{flex:0 0 260px;display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 210px);overflow-y:auto;padding:12px;border:1px solid #ffffff1c;border-radius:16px;background:linear-gradient(155deg,#ffffff12,#ffffff05);box-shadow:inset 0 1px #ffffff12,0 12px 32px #0003}
+.card.open .goal{outline:2px solid #809cff;box-shadow:0 0 20px #627cff38}
+.goal{background:linear-gradient(145deg,#505461,#272b36);border:1px solid #ffffff2d;border-radius:18px;padding:22px 10px;text-align:center;font-size:17px;box-shadow:inset 0 1px #ffffff25}
+.goal.primary{background:linear-gradient(145deg,#354b9b,#202c60)}
+.goal.personal{background:linear-gradient(145deg,#684bb0,#34255e)}
+.goal.action{background:linear-gradient(145deg,#287e8b,#174550)}
+.goal.unsure{background:linear-gradient(145deg,#61578e,#342e52)}
+.goal.avoid{background:linear-gradient(145deg,#8e4f61,#512c3b)}
+.row{display:flex;justify-content:space-between;gap:8px;background:#ffffff12;border:1px solid #ffffff18;border-radius:8px;padding:7px 8px}
+.row span{min-width:0;overflow-wrap:anywhere}
+.row-actions{display:flex;align-items:center;gap:7px;flex:none}
+.row .row-edit,.row .row-cut{color:#dce1f1;background:none;padding:0 3px}
+.relation-help{margin:-4px 0 2px;color:#aeb6cf;font-size:12px;line-height:1.4}
+.base-case-note{margin:0;color:#aeb6cf;font-size:11px;line-height:1.4}
+input{width:100%;padding:9px 11px;border:1px solid #ffffff30;border-radius:9px;background:#0b0e19;color:#f5f6ff}
+input::placeholder{color:#a5abc0}
+input[type=file]::file-selector-button{border:1px solid #ffffff30;border-radius:7px;padding:6px 9px;background:#252c40;color:#fff}
+button{border:1px solid #ffffff20;border-radius:8px;padding:8px 11px;background:linear-gradient(145deg,#39415c,#202638);color:#fff;cursor:pointer;transition:filter .15s,transform .15s}
+button:hover{filter:brightness(1.2)}button:active{transform:translateY(1px)}
+.row button,.goal button{background:none;color:#dce1f1;padding:0 4px}
+.know{background:linear-gradient(135deg,#218090,#24566d)}
+.unsure{background:linear-gradient(135deg,#735dc2,#4a3d82)}
+.personal{background:linear-gradient(135deg,#7358bd,#4c3986)}
+.know.sel,.unsure.sel{outline:2px solid #d9ddff}
+.arrow{text-align:center;color:#c0c8e0;font-size:26px;line-height:1}
+.bar{display:flex;gap:8px;margin:14px 0;flex-wrap:wrap}
+#next,#exp{background:linear-gradient(145deg,#333d61,#1d253a)}
+#undo,#redo,#l,#r{background:#ffffff12}
+.suggestion-card{background:linear-gradient(145deg,#ffffff14,#ffffff08);border:1px solid #ffffff24;border-radius:14px;padding:14px;margin:12px 0;max-width:640px}
+.guided-progress{margin:20px 0 8px;color:#b7c5ff;font-size:13px;font-weight:700}
+.guided-controls{display:flex;gap:8px;margin-bottom:8px}
+.guided-controls button:disabled{opacity:.4;cursor:not-allowed}
+.suggested-goal{display:block;padding:8px 10px;margin:6px 0;border:1px solid #ffffff1c;border-radius:9px;background:#ffffff0b}
+.suggested-goal input{accent-color:#607cff}
+#tasks-view{background:linear-gradient(135deg,#080b16a8,#0d1020a1);border:1px solid #ffffff1c;border-radius:16px;padding:18px;min-height:calc(100vh - 52px);backdrop-filter:blur(12px)}
+.tree-edge{stroke:#9aa8d7;stroke-width:1.7;opacity:.55}
+.tree-node{fill:#14192b;fill-opacity:.84;stroke:#7f8bb3;stroke-width:1.5;cursor:pointer}
+.tree-node.primary{fill:var(--blue);stroke:#859aff}
+.tree-node.personal{fill:var(--purple);stroke:#c1aaff}
+.tree-node.action{fill:var(--teal);stroke:#6cd0dc}
+.tree-node.unsure{fill:var(--unsure);stroke:#c0b4ef}
+.tree-node.avoid{fill:var(--rose);stroke:#e79aad}
+.tree-label{fill:#fff;font-size:13px;font-family:Arial,sans-serif;pointer-events:none}
+.empty-tree{color:#aeb6cf;padding:10px 4px}
+@media(max-width:900px){nav{width:160px}#graph-panel{width:310px}main{padding:20px 14px}}
+@media(max-width:680px){body{height:auto;min-height:100vh;overflow:auto;flex-wrap:wrap}nav{width:100%;padding:10px 14px;display:flex;align-items:center;gap:4px;border-right:0;border-bottom:1px solid #ffffff22}nav h1{font-size:21px;margin:0 10px 0 0}nav p{font-size:12px;padding:8px;margin:0}main{flex:1 1 100%;padding:16px;min-height:55vh}#graph-panel{width:100%;border-left:0;border-top:1px solid #ffffff20;padding:16px}#graph{height:42vh}.card{max-height:50vh}.pan-tools{align-items:stretch}#add-form{flex-basis:100%}}
+</style></head><body>
+<nav><h1>vivere</h1><p class="on">Goal graph</p><p>Progress Tracker</p><p>Suggested Tasks</p><p>Informed Decision Aid</p></nav>
+<main>
+<h2>Goal Graph</h2>
+<div class="bar">
+ <button id="next">Next unfinished</button><button id="undo">Undo</button><button id="redo">Redo</button>
+ <button id="exp">Export goals.json</button><label>Import <input type="file" id="imp" accept=".json" style="width:200px"></label>
+</div>
+<div class="cols">
+ <div class="left"><div class="pan">
+  <div class="pan-tools"><button id="l" aria-label="Pan left">◀</button><button id="r" aria-label="Pan right">▶</button><form id="add-form"><input id="new" placeholder="Add a goal"><button id="add-goal" type="submit">Add Goal</button></form></div>
+  <div id="cards"></div>
+ </div></div>
+</div>
+</main>
+<aside id="graph-panel">
+ <div class="tree-toolbar"><h2>Goal Tree</h2><div class="tree-zoom"><button id="zoom-out" aria-label="Zoom out">−</button><button id="zoom-reset" aria-label="Reset zoom">100%</button><button id="zoom-in" aria-label="Zoom in">+</button></div></div>
+ <div class="tree-legend"><span><i class="tree-key key-primary"></i>Goal</span><span><i class="tree-key key-personal"></i>Just for me</span><span><i class="tree-key key-action"></i>I know</span><span><i class="tree-key key-unsure"></i>Not sure</span><span><i class="tree-key key-avoid"></i>Avoid</span></div>
+ <div id="graph"></div>
+</aside>
+<script>
+const $=s=>document.querySelector(s), KEY='vivere';
+let data={goals:[],links:[]}, history=[],future=[],zoom=1;
+try{data=JSON.parse(localStorage.getItem(KEY))||data}catch(e){}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const get=id=>data.goals.find(g=>g.id===id);
+const helps=()=>data.links.filter(l=>l.effect!=='hurts');
+const parents=id=>helps().filter(l=>l.source===id).map(l=>get(l.target));
+const kids=id=>helps().filter(l=>l.target===id).map(l=>get(l.source));
+function number(){let n=Math.max(0,...data.goals.map(g=>g.num||0));data.goals.forEach(g=>g.num=g.num||++n)}
+const snap=()=>{history.push(JSON.stringify(data));future=[]};
+function editGoal(g){
+ const name=prompt('Edit goal',g.name);
+ if(!name?.trim()||name.trim()===g.name)return;
+ snap();g.name=name.trim();render();
+}
+const undo=()=>{if(!history.length)return;future.push(JSON.stringify(data));data=JSON.parse(history.pop());render()};
+const redo=()=>{if(!future.length)return;history.push(JSON.stringify(data));data=JSON.parse(future.pop());render()};
+function add(text){
+ const t=text.trim(), m=t.match(/^#?(\d+)$/);
+ if(m)return data.goals.find(g=>g.num==m[1]);
+ let g=data.goals.find(g=>g.name.toLowerCase()===t.toLowerCase());
+ if(!g){const n=Math.max(0,...data.goals.map(g=>g.num||0))+1;let id='g'+n;while(get(id))id+='_';
+  g={id,num:n,name:t,kind:'want',timeframe:'unknown'};data.goals.push(g)}
+ return g;
+}
+const reaches=(a,b)=>a===b||data.links.filter(l=>l.source===a).some(l=>reaches(l.target,b));
+function link(child,parent){
+ if(child.is_end)return `Goal ${child.num} is marked "no reason". Unmark it first.`;
+ if(parent.is_action||parent.skip_how)return `Goal ${parent.num} is marked "I know" or "Not sure". Unmark it first.`;
+ if(reaches(parent.id,child.id))return 'That would make a loop.';
+ if(!data.links.some(l=>l.source===child.id&&l.target===parent.id))data.links.push({source:child.id,target:parent.id,effect:'helps',weight:null});
+}
+const unfinished=g=>g.kind!=='avoid'&&((!g.is_end&&!parents(g.id).length)||(!g.is_action&&!g.skip_how&&!kids(g.id).length));
+function render(){
+ number();try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}
+ const box=$('#cards'), x=box.scrollLeft;
+ const rows=(list,g,dir)=>list.map(o=>`<div class="row"><span>${esc(o.name)}</span><div class="row-actions"><button class="row-edit" data-edit-goal="${esc(o.id)}" aria-label="Edit ${esc(o.name)}">✎</button><button class="row-cut" data-cut="${esc(dir?o.id+'|'+g.id:g.id+'|'+o.id)}" aria-label="Remove link to ${esc(o.name)}">×</button></div></div>`).join('');
+ const flag=(g,k,label,cls)=>`<button class="${cls} ${g[k]?'sel':''}" data-flag="${k}">${label}</button>`;
+ box.innerHTML=data.goals.map(g=>{const p=parents(g.id),c=kids(g.id),want=g.kind!=='avoid';return `
+ <section class="card ${unfinished(g)?'open':''}" data-id="${esc(g.id)}">
+  ${want?`${p.length?'':flag(g,'is_end','Just for me','personal')}
+  <b>Why do you want this?</b><p class="relation-help">What bigger goal would this help you reach?</p>${rows(p,g,false)}${g.is_end?'':'<input data-add="why" placeholder="Add a goal this helps you reach">'}<div class="arrow">⬆</div>`:'<b>Avoid</b>'}
+  <div class="goal ${g.kind==='avoid'?'avoid':g.is_end?'personal':g.is_action?'action':g.skip_how?'unsure':unfinished(g)?'primary':''}">${esc(g.name)} <button data-edit aria-label="Edit goal">✎</button><button data-del aria-label="Delete goal">🗑</button></div>
+  ${want?`<div class="arrow">⬆</div><b>How will you reach this?</b><p class="relation-help">What smaller step could move you toward this goal?</p>${rows(c,g,true)}${g.is_action||g.skip_how?'':'<input data-add="how" placeholder="Add a smaller step">'}
+  ${c.length?'':`${flag(g,'is_action','✓ I know how','know')}${flag(g,'skip_how','? Not sure yet','unsure')}<p class="base-case-note">These mark the end of this branch for now: you know the step, or you are not sure yet.</p>`}`:''}
+ </section>`}).join('')||'<p>Add your first goal above.</p>';
+ box.scrollLeft=x;draw();$('#undo').disabled=!history.length;$('#redo').disabled=!future.length;
+}
+function draw(){
+ const memo={},depth=g=>memo[g.id]??=Math.max(-1,...data.links.filter(l=>l.source===g.id).map(l=>depth(get(l.target))))+1;
+ const levels=[];data.goals.forEach(g=>(levels[depth(g)]??=[]).push(g));
+ const label=g=>g.name;
+ const nodeWidth=g=>Math.min(218,Math.max(118,label(g).length*7+30));
+ const layerWidths=levels.map(a=>a.reduce((sum,g)=>sum+nodeWidth(g),0)+Math.max(0,a.length-1)*28);
+ const w=Math.max(340,...layerWidths),pos={},nodeHeight=62;
+ levels.forEach((a,y)=>{
+  const rowWidth=layerWidths[y],gap=a.length>1?28:0;
+  let x=(w-rowWidth)/2;
+  a.forEach(g=>{const width=nodeWidth(g);pos[g.id]={x:x+width/2,y:42+y*108,width};x+=width+gap});
+ });
+ const wrap=text=>{
+  const words=text.split(/\s+/),lines=[];let line='';
+  words.forEach(word=>{const next=line?line+' '+word:word;if(next.length>24&&line){lines.push(line);line=word}else line=next});
+  if(line)lines.push(line);
+  if(lines.length>3){lines.length=3;lines[2]=lines[2].slice(0,21)+'…'}
+  return lines;
+ };
+ const maxDepth=levels.length-1,graphHeight=Math.max(108,levels.length*108+12);
+ $('#graph').innerHTML=data.goals.length?`<svg width="${w}" height="${graphHeight}" viewBox="0 0 ${w} ${graphHeight}" role="img" aria-label="Goal tree"><defs><marker id="tree-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#e9edff"/></marker></defs>`+
+ data.links.map(l=>{
+  const a=pos[l.source],b=pos[l.target];if(!a||!b)return '';
+  const dx=b.x-a.x,dy=b.y-a.y,scaleA=1/Math.max(Math.abs(dx)/(a.width/2),Math.abs(dy)/(nodeHeight/2)),scaleB=1/Math.max(Math.abs(dx)/(b.width/2),Math.abs(dy)/(nodeHeight/2));
+  return `<line class="tree-edge" x1="${a.x+dx*scaleA}" y1="${a.y+dy*scaleA}" x2="${b.x-dx*scaleB}" y2="${b.y-dy*scaleB}" ${l.effect==='hurts'?'stroke-dasharray="5"':''} marker-end="url(#tree-arrow)"/>`;
+ }).join('')+
+ data.goals.map(g=>{
+  const p=pos[g.id],lines=wrap(label(g)),firstY=p.y-((lines.length-1)*14)/2+4;
+  const cls=g.kind==='avoid'?'avoid':g.is_end?'personal':g.is_action?'action':g.skip_how?'unsure':depth(g)===maxDepth?'primary':'';
+  return `<g data-go="${esc(g.id)}" role="button" tabindex="0" aria-label="${esc(label(g))}"><title>${esc(label(g))}</title><rect class="tree-node ${cls}" x="${p.x-p.width/2}" y="${p.y-nodeHeight/2}" width="${p.width}" height="${nodeHeight}" rx="17"/>${lines.map((line,i)=>`<text class="tree-label" x="${p.x}" y="${firstY+i*14}" text-anchor="middle">${esc(line)}</text>`).join('')}</g>`;
+ }).join('')+'</svg>':'<p class="empty-tree">Your goals will appear here as a connected tree.</p>';
+ drawZoom();
+}
+const show=id=>[...document.querySelectorAll('.card')].find(c=>c.dataset.id===id)?.scrollIntoView({inline:'center',block:'nearest'});
+$('#cards').onkeydown=e=>{
+ const i=e.target;if(e.key!=='Enter'||!i.dataset.add||!i.value.trim())return;
+ const id=i.closest('.card').dataset.id,redoState=future.slice();snap();const g=get(id),o=add(i.value);
+ const err=!o?'No goal has that number.':o.kind==='avoid'?'That is an avoid goal.':i.dataset.add==='why'?link(g,o):link(o,g);
+ if(err){data=JSON.parse(history.pop());future=redoState;alert(err)}render();show(id);
+};
+$('#cards').onclick=e=>{
+ const b=e.target.closest('button');if(!b)return;const g=get(b.closest('.card').dataset.id);
+ if(b.dataset.flag){snap();const k=b.dataset.flag,on=!g[k];if(k!=='is_end')g.is_action=g.skip_how=false;g[k]=on}
+ else if(b.dataset.cut){snap();const [s,t]=b.dataset.cut.split('|');data.links=data.links.filter(l=>!(l.source===s&&l.target===t))}
+ else if(b.dataset.editGoal){editGoal(get(b.dataset.editGoal));return}
+ else if('edit' in b.dataset){editGoal(g);return}
+ else if('del' in b.dataset){snap();data.goals=data.goals.filter(x=>x!==g);data.links=data.links.filter(l=>l.source!==g.id&&l.target!==g.id)}
+ render();
+};
+$('#add-form').onsubmit=e=>{e.preventDefault();const input=$('#new');if(!input.value.trim())return;snap();const g=add(input.value);input.value='';render();if(g)show(g.id)};
+$('#graph').onclick=e=>{const g=e.target.closest('[data-go]');if(g)show(g.dataset.go)};
+$('#next').onclick=()=>{const g=data.goals.find(unfinished);g?show(g.id):alert('All goals are complete.')};
+$('#undo').onclick=undo;$('#redo').onclick=redo;
+document.addEventListener('keydown',e=>{
+ if(!(e.ctrlKey||e.metaKey))return;
+ if(e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo()}
+ else if(e.key.toLowerCase()==='y'){e.preventDefault();redo()}
+});
+$('#l').onclick=()=>$('#cards').scrollBy(-300,0);$('#r').onclick=()=>$('#cards').scrollBy(300,0);
+const drawZoom=()=>{$('#zoom-reset').textContent=Math.round(zoom*100)+'%';const svg=$('#graph svg');if(svg){svg.style.width=`${svg.viewBox.baseVal.width*zoom}px`;svg.style.height=`${svg.viewBox.baseVal.height*zoom}px`}};
+$('#zoom-in').onclick=()=>{zoom=Math.min(2.5,+(zoom+.2).toFixed(1));drawZoom()};
+$('#zoom-out').onclick=()=>{zoom=Math.max(.6,+(zoom-.2).toFixed(1));drawZoom()};
+$('#zoom-reset').onclick=()=>{zoom=1;drawZoom()};
+$('#exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='goals.json';a.click()};
+$('#imp').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!d.goals||!d.links)throw 0;snap();data=d;render()}catch(x){alert('That is not a goals.json file.')}e.target.value=''};
+render();
+</script></body></html>
