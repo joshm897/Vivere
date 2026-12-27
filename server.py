@@ -1,6 +1,8 @@
 import json, os, re, time, urllib.error, urllib.request
+from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from threading import Lock
 from typing import List
 
 from dotenv import load_dotenv
@@ -10,6 +12,40 @@ from pydantic import BaseModel
 HERE = Path(__file__).parent
 load_dotenv(HERE / ".env")
 MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+MAX_REQUEST_BYTES = 64 * 1024
+AI_REQUESTS_PER_MINUTE = int(os.getenv("AI_REQUESTS_PER_MINUTE", "10"))
+if AI_REQUESTS_PER_MINUTE < 1:
+    raise ValueError("AI_REQUESTS_PER_MINUTE must be at least 1.")
+
+class RequestRateLimiter:
+    def __init__(self, limit, window_seconds=60):
+        self.limit = limit
+        self.window_seconds = window_seconds
+        self.requests = {}
+        self.lock = Lock()
+
+    def allow(self, client, now=None):
+        now = time.monotonic() if now is None else now
+        cutoff = now - self.window_seconds
+        with self.lock:
+            requests = self.requests.get(client)
+            if requests is None:
+                if len(self.requests) >= 10000:
+                    self.requests = {
+                        key: stamps for key, stamps in self.requests.items()
+                        if stamps and stamps[-1] > cutoff
+                    }
+                    if len(self.requests) >= 10000:
+                        return False, self.window_seconds
+                requests = self.requests.setdefault(client, deque())
+            while requests and requests[0] <= cutoff:
+                requests.popleft()
+            if len(requests) >= self.limit:
+                return False, max(1, int(self.window_seconds - (now - requests[0])))
+            requests.append(now)
+            return True, 0
+
+RATE_LIMITER = RequestRateLimiter(AI_REQUESTS_PER_MINUTE)
 
 def ask_model(rules, payload, shape):
     start = time.time()
@@ -144,7 +180,25 @@ class Handler(BaseHTTPRequestHandler):
         if self.path not in ("/api/walk", "/api/decide") or self.headers.get("Content-Type") != "application/json":
             return self.send(404, "{}")
         try:
-            graph = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            length = int(self.headers.get("Content-Length", ""))
+            if length < 0:
+                raise ValueError
+        except ValueError:
+            return self.send(400, json.dumps({"error": "A valid Content-Length header is required."}))
+        if length > MAX_REQUEST_BYTES:
+            return self.send(413, json.dumps({"error": "Request body is too large."}))
+        forwarded_for = self.headers.get("X-Forwarded-For", "")
+        client = forwarded_for.split(",")[-1].strip() or self.client_address[0]
+        allowed, retry_after = RATE_LIMITER.allow(client)
+        if not allowed:
+            self.send_response(429)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Retry-After", str(retry_after))
+            self.end_headers()
+            self.wfile.write(b'{"error":"Too many AI requests. Please wait and try again."}')
+            return
+        try:
+            graph = json.loads(self.rfile.read(length))
             out = decide(graph) if self.path == "/api/decide" else walk(graph)
             self.send(200, json.dumps(out))
         except Exception as e:
@@ -152,5 +206,6 @@ class Handler(BaseHTTPRequestHandler):
             self.send(500, json.dumps({"error": str(e)}))
 
 if __name__ == "__main__":
-    print("Open http://localhost:8000")
-    ThreadingHTTPServer(("127.0.0.1", 8000), Handler).serve_forever()
+    port = int(os.getenv("PORT", "8000"))
+    print(f"Listening on 0.0.0.0:{port}", flush=True)
+    ThreadingHTTPServer(("0.0.0.0", port), Handler).serve_forever()
