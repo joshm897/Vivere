@@ -3,11 +3,10 @@
 const view=document.createElement('div');view.style.display='none';main.append(view);
 tabs[1].textContent='Track Progress';tabs[1].style.cursor='pointer';
 let chatGoal='',busy=false,error='',ideas=[];const chats={};
-const today=()=>new Date();
-const period=g=>{const d=today();if(g.repeat==='weekly')d.setDate(d.getDate()-(d.getDay()+6)%7);return d.toDateString()};
+const period=completionPeriod;
 const isDone=g=>g.repeat?g.done===period(g):g.progress===100;
-const steps=g=>kids(g.id).filter(k=>k.kind!=='avoid');
-const value=g=>{const k=steps(g);return k.length?Math.round(k.reduce((s,x)=>s+value(x),0)/k.length):g.progress||0};
+const steps=g=>kids(g.id);
+const value=goalProgress;
 const leaves=(g,out=new Set())=>{const k=steps(g);k.length?k.forEach(x=>leaves(x,out)):out.add(g);return out};
 const tracked=()=>data.goals.filter(g=>g.track);
 const save=()=>{render();paint()};
@@ -20,7 +19,7 @@ function paint(){
  if(!list.some(g=>g.id===chatGoal))chatGoal=list[0]?.id||'';
  const todo=[...list.reduce((set,g)=>leaves(g,set),new Set())];
  view.innerHTML=`<h2>Track Progress</h2>
- <select id="p-add" aria-label="Track a goal" style="padding:9px;border-radius:9px;background:#0b0e19;color:#fff"><option value="">Track a goal…</option>${data.goals.filter(g=>!g.track&&g.kind!=='avoid').map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('')}</select>
+ <select id="p-add" aria-label="Track a goal" style="padding:9px;border-radius:9px;background:#0b0e19;color:#fff"><option value="">Track a goal…</option>${data.goals.filter(g=>!g.track).map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('')}</select>
  <section class="suggestion-card"><b>Current Tasks</b>${todo.map(g=>`<div class="suggested-goal"><label><input type="checkbox" data-done="${esc(g.id)}" style="width:auto"${isDone(g)?' checked':''}> ${esc(g.name)}</label>
  <select data-repeat="${esc(g.id)}" aria-label="How often" style="float:right;background:#0b0e19;color:#fff">${[['','One time'],['daily','Daily'],['weekly','Weekly']].map(([v,t])=>`<option value="${v}"${(g.repeat||'')===v?' selected':''}>${t}</option>`).join('')}</select></div>`).join('')||'<p>Track a goal to see your next steps.</p>'}</section>
  ${list.map(g=>`<section class="suggestion-card">${tree(g,0)}<button data-stop="${esc(g.id)}">Stop tracking</button></section>`).join('')}
@@ -35,7 +34,7 @@ async function send(){
  view.querySelector('#p-chat').value='';(chats[id]??=[]).push({role:'user',text});busy=true;error='';ideas=[];paint();
  try{
   const out=await askAI({mode:'progress',goal_id:id,chat:chats[id].slice(-10),already_suggested:[],links:data.links,
-   goals:data.goals.map(g=>({id:g.id,name:g.name,kind:g.kind,progress:value(g),repeat:g.repeat}))});
+   goals:data.goals.map(g=>({id:g.id,name:g.name,progress:value(g),repeat:g.repeat}))});
   chats[id].push({role:'ai',text:out.reply});if(chatGoal===id)ideas=out.subgoals;
  }catch(e){error=e.message}
  busy=false;paint();

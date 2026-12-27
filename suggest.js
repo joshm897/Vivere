@@ -4,7 +4,7 @@ tasks.id='tasks-view';tasks.hidden=true;main.append(tasks);
 const views=[...main.children].filter(e=>e!==tasks), tabs=document.querySelectorAll('nav p');
 tabs[2].textContent='Graph Walkthrough';
 document.head.insertAdjacentHTML('beforeend',`<style>
-body.walk #graph-panel{width:48vw}
+body.walk #graph-panel{width:var(--tree-width,48vw)}
 body.walk .tree-node{opacity:.35}body.walk .tree-node.near{opacity:1}
 body.walk .tree-node.focus{stroke:#fff;stroke-width:4}
 body.walk .tree-node.ghost{opacity:1;fill:#14192b;stroke:#c9d2ff;stroke-dasharray:6 4}
@@ -16,7 +16,7 @@ body.walk .tree-node.ghost.picked{fill:#3d4eaa;stroke-dasharray:none}
 let walking=false,queue=[],pos=0,memo={},oldZoom=1;
 const current=()=>walking?get(queue[pos]):null;
 const stateOf=id=>memo[id]??={ideas:null,picked:new Set(),chat:[],seen:[],busy:false,error:''};
-const eligible=g=>g.kind!=='avoid'&&!g.is_end&&!g.is_action;
+const eligible=g=>!g.is_end&&!g.is_action;
 function buildQueue(){
  const d={},depth=g=>d[g.id]??=Math.max(-1,...helps().filter(l=>l.source===g.id).map(l=>depth(get(l.target))))+1;
  return data.goals.filter(eligible).sort((a,b)=>depth(a)-depth(b)).map(g=>g.id);
@@ -63,7 +63,7 @@ async function ask(id,message){
  s.busy=true;s.error='';if(message)s.chat.push({role:'user',text:message});panel();
  try{
   const out=await askAI({goal_id:id,chat:s.chat.slice(-10),already_suggested:s.seen,links:data.links,
-   goals:data.goals.map(g=>({id:g.id,name:g.name,kind:g.kind,not_sure:!!g.skip_how,is_action:!!g.is_action,is_end:!!g.is_end}))});
+   goals:data.goals.map(g=>({id:g.id,name:g.name,not_sure:!!g.skip_how,is_action:!!g.is_action,is_end:!!g.is_end}))});
   if(message||!out.subgoals.length)s.chat.push({role:'ai',text:out.reply});
   if(out.subgoals.length){s.ideas=out.subgoals;s.picked.clear();s.seen.push(...out.subgoals)}
   s.ideas??=[];
@@ -95,7 +95,7 @@ const plainDraw=draw;
 draw=function(){
  const g=current();if(!g)return plainDraw();
  const s=stateOf(g.id),ideas=s.ideas||[],real=data;
- data={...real,goals:[...real.goals,...ideas.map((name,i)=>({id:'ghost'+i,name}))],
+ data={...real,goals:[...real.goals,...ideas.map((name,i)=>({id:'ghost'+i,name,ghost:true}))],
   links:[...real.links,...ideas.map((_,i)=>({source:'ghost'+i,target:g.id,effect:'helps'}))]};
  zoom=1.1;plainDraw();data=real;
  const near=new Set([g.id,...parents(g.id).map(x=>x.id),...kids(g.id).map(x=>x.id)]);

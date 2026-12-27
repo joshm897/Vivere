@@ -14,7 +14,6 @@ SAVE = Path(__file__).with_name("goals.json")
 class Goal(BaseModel):
     id: str
     name: str
-    kind: Literal["want", "avoid"]
     timeframe: Literal["short", "medium", "long", "unknown"]
     is_end: Optional[bool] = None
     is_action: Optional[bool] = None
@@ -32,6 +31,7 @@ class Result(BaseModel):
 RULES = """You record a person's goals. Return new or changed goals and links only.
 Reuse existing ids. A link goes from a goal to the goal it helps or hurts.
 Only record what the person said; never invent reasons or steps.
+Keep goals in the person's wording, including outcomes they want to prevent; do not categorize them.
 The question tells you which goal id the answer is about.
 Set is_end true only if they want it for its own sake (e.g. 'I enjoy it', 'it's just me').
 Set is_action true only if it is an action they say or clearly show they know how to do and can do.
@@ -39,10 +39,16 @@ Set a link weight from 0 to 1 only if they say how much it matters."""
 
 def load():
     if SAVE.exists():
-        return json.loads(SAVE.read_text(encoding="utf-8"))
+        return normalize_data(json.loads(SAVE.read_text(encoding="utf-8")))
     return {"goals": [], "links": []}
 
+def normalize_data(data):
+    for goal in data["goals"]:
+        goal.pop("kind", None)
+    return data
+
 def merge(data, result):
+    normalize_data(data)
     goals = {g["id"]: g for g in data["goals"]}
     for g in result.goals:
         goals[g.id] = {**goals.get(g.id, {}), **g.model_dump(exclude_none=True)}
@@ -60,8 +66,6 @@ def merge(data, result):
 def next_gap(data):
     helps = [l for l in data["links"] if l["effect"] == "helps"]
     for g in data["goals"]:
-        if g["kind"] == "avoid":
-            continue
         has_parent = any(l["source"] == g["id"] for l in helps)
         has_child = any(l["target"] == g["id"] for l in helps)
         if not (g.get("is_end") or has_parent or g.get("skip_why")):
@@ -75,9 +79,9 @@ def question(data):
     if gap:
         return gap[2]
     if data["goals"]:
-        return "Every branch is complete or skipped. Add another goal, or something you don't want."
+        return "Every branch is complete or skipped. Add another goal."
     return ("Tell me your goals. Each can be a big end goal (like freedom) or a "
-            "step on the way (like an internship). Include things you don't want.")
+            "step on the way (like an internship). Include outcomes you want to prevent, too.")
 
 def ask(data, text):
     gap = next_gap(data)
@@ -96,8 +100,7 @@ def draw(data):
     q = json.dumps
     lines = ["digraph { rankdir=BT; node [shape=box, style=rounded];"]
     for g in data["goals"]:
-        color = "red" if g["kind"] == "avoid" else "gray"
-        lines.append(f'{q(g["id"])} [label={q(g["name"])}, color={color}];')
+        lines.append(f'{q(g["id"])} [label={q(g["name"])}, color=gray];')
     for l in data["links"]:
         style = "dashed" if l["effect"] == "hurts" else "solid"
         label = q(str(l.get("weight") or ""))

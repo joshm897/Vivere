@@ -41,10 +41,10 @@ view.innerHTML=`<h2>Informed Decision Aid</h2>
 const q=s=>view.querySelector(s),H=480,ROW=106;
 let choices=[{t:'',e:null},{t:'',e:null}],imp={},showWhy=false,busy=false,graphKey='';
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,+x||0));
-const gname=id=>{const g=get(id);return g?(g.kind==='avoid'?'Avoid: ':'')+g.name:id};
+const gname=id=>{const g=get(id);return g?g.name:id};
 const fmt=v=>(v>0?'+':'')+(+v).toFixed(2).replace(/0$/,'');
 const say=t=>q('#d-msg').textContent=t;
-const graph=()=>({goals:data.goals.map(g=>({id:g.id,name:g.name,kind:g.kind,is_end:!!g.is_end})),
+const graph=()=>({goals:data.goals.map(g=>({id:g.id,name:g.name,is_end:!!g.is_end})),
   links:data.links.map(l=>({source:l.source,target:l.target,effect:l.effect,weight:l.weight}))});
 const clearPlaced=()=>choices.forEach(c=>c.e=null);
 
