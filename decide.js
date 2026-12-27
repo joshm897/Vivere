@@ -1,6 +1,6 @@
-// Informed Decision Aid. Loads after suggest.js and uses its data, get, esc, open and tasks.
+// Weighted decision aid over goal and task entries from all modules.
 (()=>{
-const view=document.createElement('div');view.id='decide';view.style.display='none';main.append(view);
+const view=document.createElement('div');view.id='decide';view.className='module-view';view.hidden=true;$('main').append(view);
 document.head.insertAdjacentHTML('beforeend',`<style>
 #decide{background:radial-gradient(#aab5ff30 1px,transparent 1.5px) 0 0/97px 83px,linear-gradient(145deg,#090c18d9,#14172ac7);border:1px solid #ffffff1c;backdrop-filter:blur(16px);color:#f4f6ff;border-radius:14px;padding:16px;min-height:100%}
 #decide h2{color:#fff;margin-top:0}
@@ -30,7 +30,8 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .d-zero{position:relative}.d-zero:before{content:"";position:absolute;left:50%;top:0;height:21px;border-left:2px solid #fff;pointer-events:none}
 .d-ends{display:flex;justify-content:space-between;font-size:13px;color:#aeb6cf}
 </style>`);
-view.innerHTML=`<h2>Informed Decision Aid</h2>
+view.innerHTML=`<h2>Decision Maker</h2>
+<p class="d-tip">Compares against goals in your Goal Plan and Review graph, plus your Tasks list. Part 1 and Review copies remain separate even when their names match.</p>
 <div class="d-row"><input type="text" id="d-q" placeholder="Insert question" aria-label="Question"></div>
 <div class="d-row" id="d-choices"></div>
 <div class="d-row"><button id="d-go">Help Decide</button></div>
@@ -41,18 +42,17 @@ view.innerHTML=`<h2>Informed Decision Aid</h2>
 const q=s=>view.querySelector(s),H=480,ROW=106;
 let choices=[{t:'',e:null},{t:'',e:null}],imp={},showWhy=false,busy=false,graphKey='';
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,+x||0));
-const gname=id=>{const g=get(id);return g?g.name:id};
+const gname=id=>{const g=getDecisionGoal(id);return g?`${g.origin}: ${g.name}`:id};
 const fmt=v=>(v>0?'+':'')+(+v).toFixed(2).replace(/0$/,'');
 const say=t=>q('#d-msg').textContent=t;
-const graph=()=>({goals:data.goals.map(g=>({id:g.id,name:g.name,is_end:!!g.is_end})),
-  links:data.links.map(l=>({source:l.source,target:l.target,effect:l.effect,weight:l.weight}))});
+const graph=()=>decisionGraph();
 const clearPlaced=()=>choices.forEach(c=>c.e=null);
 
 function inputs(){q('#d-choices').innerHTML=choices.map((c,i)=>`<input type="text" data-c="${i}" value="${esc(c.t)}" placeholder="Choice ${'ABCD'[i]}" aria-label="Choice ${'ABCD'[i]}">`).join('')+`<button id="d-add"${choices.length>3?' disabled':''}>+ Add Choice</button>`}
 
 async function decide(){
   if(busy)return;
-  if(!data.goals.length)return say('Add some goals in the Goal graph first.');
+  if(!decisionGraph().goals.length)return say('Add goals or tasks in the other modules first.');
   if(choices.some(c=>!c.t.trim()))return say('Fill in every choice first.');
   const todo=choices.filter(c=>!c.e);
   if(!todo.length)return say('Goals are already placed. Edit a choice to place it again.');
@@ -64,7 +64,7 @@ async function decide(){
     const out=await r.json();if(!r.ok)throw Error(out.error);
     if(key!==graphKey||question!==q('#d-q').value||todo.some((c,i)=>c.t!==sent[i]))say('Something changed while I was working. Press Help Decide again.');
     else{
-      todo.forEach((c,i)=>{c.e={};out.choices[i].goals.filter(g=>get(g.id)).slice(0,3).forEach(g=>{
+      todo.forEach((c,i)=>{c.e={};out.choices[i].goals.filter(g=>getDecisionGoal(g.id)).slice(0,3).forEach(g=>{
         const v=clamp(g.effect,-1,1);if(!v)return;
         c.e[g.id]={v,r:g.reason};imp[g.id]??=clamp(g.importance,1,100)/100})});
       say('Placed. Adjust anything that looks wrong.');
@@ -86,10 +86,10 @@ function confidence(ids,best){
 }
 
 function render(){
-  const ids=shown(),done=choices.every(c=>c.e),S=choices.map(c=>c.e?score(c,ids,imp,(c,id)=>c.e[id].v):null);
+  const goals=decisionGraph().goals,ids=shown(),done=choices.every(c=>c.e),S=choices.map(c=>c.e?score(c,ids,imp,(c,id)=>c.e[id].v):null);
   let last=-ROW;const tops=ids.map(id=>last=Math.max((1-imp[id])*H,last+ROW));
   q('#d-board').innerHTML=!choices.some(c=>c.e)?'':`<div id="d-ruler" style="height:${H}px"><b style="top:0">1</b><b style="top:${H}px">0</b>${ids.map(id=>`<i style="top:${(1-imp[id])*H}px" title="${esc(gname(id))}"></i>${imp[id]>.03&&imp[id]<.97?`<b style="top:${(1-imp[id])*H}px">${imp[id].toFixed(2)}</b>`:''}`).join('')}</div>
-  <div><div class="d-cols">${choices.map((c,i)=>`<div class="d-col"><div class="d-head">${esc(c.t||'Choice '+'ABCD'[i])}<br>${S[i]===null?'Not placed yet':'Score: '+S[i].toFixed(2)}</div>${c.e?`<select data-new="${i}" aria-label="Include another goal" style="width:100%;margin-top:6px"><option value="">Include another goal…</option>${data.goals.filter(g=>!c.e[g.id]).map(g=>`<option value="${esc(g.id)}">${esc(gname(g.id))}</option>`).join('')}</select>`:''}</div>`).join('')}</div>
+  <div><div class="d-cols">${choices.map((c,i)=>`<div class="d-col"><div class="d-head">${esc(c.t||'Choice '+'ABCD'[i])}<br>${S[i]===null?'Not placed yet':'Score: '+S[i].toFixed(2)}</div>${c.e?`<select data-new="${i}" aria-label="Include another goal" style="width:100%;margin-top:6px"><option value="">Include another goal…</option>${goals.filter(g=>!c.e[g.id]).map(g=>`<option value="${esc(g.id)}">${esc(gname(g.id))}</option>`).join('')}</select>`:''}</div>`).join('')}</div>
   <div id="d-track" style="height:${Math.max(H,last+ROW)}px">${ids.map((id,k)=>`<div class="d-line" style="top:${tops[k]}px">${choices.map((c,i)=>`<div class="d-col">${c.e&&c.e[id]?`<div class="d-block"><div class="d-name" tabindex="0" data-g="${esc(id)}" title="${esc(gname(id))}">${esc(gname(id))}: <span>${fmt(c.e[id].v)}</span></div><div class="d-zero"><input type="range" min="-1" max="1" step="0.05" value="${c.e[id].v}" data-i="${i}" data-id="${esc(id)}" style="accent-color:${c.e[id].v<0?'#9675ff':'#607cff'}" aria-label="Effect on ${esc(gname(id))}"></div><div class="d-ends"><span>−1</span><span>0</span><span>1</span></div></div>`:''}</div>`).join('')}</div>`).join('')}</div></div>`;
   q('#d-ans').hidden=!done;if(!done)return;
   if(!ids.length){q('#d-ans').textContent='No goals are affected yet. Include a goal to compare.';return}
@@ -117,16 +117,10 @@ view.addEventListener('pointerdown',e=>{const el=e.target.closest('[data-g]');if
 view.addEventListener('keydown',e=>{const id=e.target.dataset.g,d={ArrowUp:.05,ArrowDown:-.05}[e.key];if(!id||!d)return;
   e.preventDefault();imp[id]=clamp(imp[id]+d,0,1);render();q(`[data-g="${CSS.escape(id)}"]`).focus()});
 
-// Sidebar tabs
-const hide=()=>{view.style.display='none';tasks.style.display='';tabs[3].classList.remove('on')};
-tabs[0].onclick=()=>{hide();open(false)};
-tabs[2].onclick=()=>{hide();open(true)};
-tabs[3].onclick=()=>{
-  open(false);[...main.children].forEach(el=>el.style.display=el===view?'':'none');
-  tabs[0].classList.remove('on');tabs[3].classList.add('on');
+document.addEventListener('modulechange',event=>{
+  if(event.detail.module!=='decide')return;
   const key=JSON.stringify(graph());if(key!==graphKey){graphKey=key;clearPlaced();say('')}
   render();
-};
-tabs[3].style.cursor='pointer';tabs[3].style.opacity=1;
+});
 inputs();
 })();

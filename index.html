@@ -3,7 +3,7 @@
 <title>vivere</title>
 <style>
 *{box-sizing:border-box}
-:root{--blue:#607cff;--purple:#9675ff;--teal:#47b6c5;--unsure:#d6a94a}
+:root{--blue:#607cff;--purple:#9675ff;--teal:#47b6c5}
 body{margin:0;width:100%;height:100vh;min-height:0;display:flex;overflow:hidden;color:#f4f6ff;font:15px Arial,sans-serif;background-color:#070912;background-image:radial-gradient(1px 1px at 12% 18%,#ffffffb0 50%,transparent 100%),radial-gradient(1px 1px at 78% 12%,#ffffff80 50%,transparent 100%),radial-gradient(1.5px 1.5px at 42% 64%,#a7b8ff80 50%,transparent 100%),radial-gradient(1px 1px at 91% 76%,#ffffff90 50%,transparent 100%),radial-gradient(1px 1px at 28% 88%,#a7b8ff70 50%,transparent 100%),radial-gradient(ellipse at 50% 0%,#131a30 0%,#070912 65%)}
 h1,h2{font-family:"Times New Roman",serif;color:#f5f6ff}
 h1{font-size:28px;letter-spacing:.04em;margin:0 0 26px}
@@ -13,6 +13,9 @@ nav p{padding:11px 12px;margin:5px 0;border:1px solid transparent;border-radius:
 nav p:hover{opacity:1;background:#ffffff12}
 nav p.on{opacity:1;color:#fff;font-weight:bold;background:linear-gradient(120deg,#ffffff26,#ffffff0c);border-color:#ffffff30;box-shadow:inset 0 1px #ffffff21,0 8px 20px #0003}
 main{flex:1;min-width:0;padding:26px 22px;overflow:auto;background:linear-gradient(135deg,#080b16a8,#0d1020a1)}
+*[hidden]{display:none!important}
+.module-view[hidden]{display:none}
+.module-view{max-width:100%}
 #graph-resize{position:relative;width:8px;flex:none;cursor:col-resize;touch-action:none;z-index:2}
 #graph-resize:before{content:"";position:absolute;top:0;bottom:0;left:3px;width:2px;background:#ffffff20;transition:background .15s}
 #graph-resize:hover:before,#graph-resize:focus:before,#graph-resize.dragging:before{background:#809cff}
@@ -26,7 +29,7 @@ main{flex:1;min-width:0;padding:26px 22px;overflow:auto;background:linear-gradie
 .tree-legend{display:flex;flex-wrap:wrap;gap:6px 12px;margin:0 0 12px;color:#aeb6cf;font-size:11px}
 .tree-legend span{display:flex;align-items:center;gap:5px}
 .tree-key{width:9px;height:9px;border-radius:50%;display:inline-block}
-.key-primary{background:var(--blue)}.key-personal{background:var(--purple)}.key-action{background:var(--teal)}.key-unsure{background:var(--unsure)}
+.key-primary{background:var(--blue)}.key-personal{background:var(--purple)}.key-action{background:var(--teal)}
 .cols{display:flex;gap:16px}.left{flex:1;min-width:0}
 .pan{display:flex;flex-direction:column;gap:8px}
 .pan-tools{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
@@ -34,13 +37,15 @@ main{flex:1;min-width:0;padding:26px 22px;overflow:auto;background:linear-gradie
 #new{max-width:320px;flex:1}
 #add-goal{background:linear-gradient(145deg,#536de1,#3d4eaa);font-weight:700}
 #cards{flex:1;display:flex;gap:16px;overflow-x:auto;padding:14px;border:1px solid #ffffff20;border-radius:18px;background:#080b15a8;scroll-behavior:smooth;scrollbar-color:#ffffff32 transparent}
+#cards.review-inspector{display:flex;flex:1 1 auto;flex-direction:row;gap:14px;min-width:0;overflow-x:auto;overflow-y:hidden;padding:3px 9px 3px 3px;border:0;background:transparent;scroll-behavior:smooth;scroll-padding-inline:3px;scroll-snap-type:x mandatory;scrollbar-color:#ffffff32 transparent;overscroll-behavior-x:contain}
 .card{flex:0 0 260px;display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 210px);overflow-y:auto;padding:12px;border:1px solid #ffffff1c;border-radius:16px;background:linear-gradient(155deg,#ffffff12,#ffffff05);box-shadow:inset 0 1px #ffffff12,0 12px 32px #0003}
+#cards.review-inspector .card{width:100%;max-width:760px;flex:0 0 min(100%,760px);max-height:none;overflow:visible;scroll-snap-align:start;scroll-snap-stop:always}
+#cards.review-inspector .card.current{border-color:#809cff;box-shadow:inset 0 1px #ffffff12,0 0 0 1px #809cff55,0 12px 32px #0003}
 .card.open .goal{outline:2px solid #809cff;box-shadow:0 0 20px #627cff38}
 .goal{background:linear-gradient(145deg,#505461,#272b36);border:1px solid #ffffff2d;border-radius:18px;padding:22px 10px;text-align:center;font-size:17px;box-shadow:inset 0 1px #ffffff25}
 .goal.primary{background:linear-gradient(145deg,#354b9b,#202c60)}
 .goal.personal{background:linear-gradient(145deg,#684bb0,#34255e)}
 .goal.action{background:linear-gradient(145deg,#287e8b,#174550)}
-.goal.unsure{background:linear-gradient(145deg,#61578e,#342e52)}
 .row{display:flex;justify-content:space-between;gap:8px;background:#ffffff12;border:1px solid #ffffff18;border-radius:8px;padding:7px 8px}
 .row span{min-width:0;overflow-wrap:anywhere}
 .row-actions{display:flex;align-items:center;gap:7px;flex:none}
@@ -54,26 +59,17 @@ button{border:1px solid #ffffff20;border-radius:8px;padding:8px 11px;background:
 button:hover{filter:brightness(1.2)}button:active{transform:translateY(1px)}
 .row button,.goal button{background:none;color:#dce1f1;padding:0 4px}
 .know{background:linear-gradient(135deg,#218090,#24566d)}
-.unsure{background:linear-gradient(135deg,#a47c35,#745523)}
 .personal{background:linear-gradient(135deg,#7358bd,#4c3986)}
-.know.sel,.unsure.sel{outline:2px solid #d9ddff}
+.know.sel{outline:2px solid #d9ddff}
 .arrow{text-align:center;color:#c0c8e0;font-size:26px;line-height:1}
 .bar{display:flex;gap:8px;margin:14px 0;flex-wrap:wrap}
-#next,#exp{background:linear-gradient(145deg,#333d61,#1d253a)}
-#undo,#redo,#l,#r{background:#ffffff12}
-.suggestion-card{background:linear-gradient(145deg,#ffffff14,#ffffff08);border:1px solid #ffffff24;border-radius:14px;padding:14px;margin:12px 0;max-width:640px}
-.guided-progress{margin:20px 0 8px;color:#b7c5ff;font-size:13px;font-weight:700}
-.guided-controls{display:flex;gap:8px;margin-bottom:8px}
-.guided-controls button:disabled{opacity:.4;cursor:not-allowed}
-.suggested-goal{display:block;padding:8px 10px;margin:6px 0;border:1px solid #ffffff1c;border-radius:9px;background:#ffffff0b}
-.suggested-goal input{accent-color:#607cff}
-#tasks-view{background:linear-gradient(135deg,#080b16a8,#0d1020a1);border:1px solid #ffffff1c;border-radius:16px;padding:18px;min-height:calc(100vh - 52px);backdrop-filter:blur(12px)}
+#review-next,#exp,#review-import{background:linear-gradient(145deg,#333d61,#1d253a)}
+#undo,#redo{background:#ffffff12}
 .tree-edge{stroke:#9aa8d7;stroke-width:1.7;opacity:.55}
 .tree-node{fill:#14192b;fill-opacity:.84;stroke:#7f8bb3;stroke-width:1.5;cursor:pointer}
 .tree-node.primary{fill:var(--blue);stroke:#859aff}
 .tree-node.personal{fill:var(--purple);stroke:#c1aaff}
 .tree-node.action{fill:var(--teal);stroke:#6cd0dc}
-.tree-node.unsure{fill:var(--unsure);stroke:#f0c76b}
 .tree-node.selected{stroke:#fff;stroke-width:3}
 .tree-label{fill:#fff;font-size:13px;font-family:Arial,sans-serif;pointer-events:none}
 .tree-progress-track{fill:#ffffff32}
@@ -85,35 +81,159 @@ button:hover{filter:brightness(1.2)}button:active{transform:translateY(1px)}
 .tree-control-label{fill:#fff;font-size:13px;font-weight:bold;font-family:Arial,sans-serif;pointer-events:none}
 .empty-tree{color:#aeb6cf;padding:10px 4px}
 @media(max-width:900px){nav{width:160px}#graph-panel{width:var(--tree-width,310px)}main{padding:20px 14px}}
-@media(max-width:680px){body{height:auto;min-height:100vh;overflow:auto;flex-wrap:wrap}nav{width:100%;padding:10px 14px;display:flex;align-items:center;gap:4px;border-right:0;border-bottom:1px solid #ffffff22}nav h1{font-size:21px;margin:0 10px 0 0}nav p{font-size:12px;padding:8px;margin:0}main{flex:1 1 100%;padding:16px;min-height:55vh}#graph-resize{display:none}#graph-panel{width:100%;border-left:0;border-top:1px solid #ffffff20;padding:16px}#graph{height:42vh}.card{max-height:50vh}.pan-tools{align-items:stretch}#add-form{flex-basis:100%}}
+@media(max-width:680px){body{height:auto;min-height:100vh;overflow:auto;flex-wrap:wrap}nav{width:100%;padding:10px 14px;display:flex;flex-wrap:wrap;align-items:center;gap:4px;border-right:0;border-bottom:1px solid #ffffff22}nav h1{flex:0 0 100%;font-size:21px;margin:0 0 4px}nav p{flex:1 1 120px;min-width:0;text-align:center;font-size:12px;padding:8px;margin:0}main{flex:1 1 100%;padding:16px;min-height:55vh}#graph-resize{display:none}#graph-panel{width:100%;border-left:0;border-top:1px solid #ffffff20;padding:16px}#graph{height:42vh}.card{max-height:50vh}.pan-tools{align-items:stretch}#add-form{flex-basis:100%}}
 </style></head><body>
-<nav><h1>vivere</h1><p class="on">Goal graph</p><p>Progress Tracker</p><p>Suggested Tasks</p><p>Informed Decision Aid</p></nav>
+<nav><h1>vivere</h1><p class="on" data-module="achieve">How to Achieve a Goal</p><p data-module="tasks">Tasks</p><p data-module="review">Goal Graph Review</p><p data-module="decide">Decision Maker</p></nav>
 <main>
-<h2>Goal Graph</h2>
-<div class="bar">
- <button id="next">Next unfinished</button><button id="undo">Undo</button><button id="redo">Redo</button>
- <button id="exp">Export goals.json</button><label>Import <input type="file" id="imp" accept=".json" style="width:200px"></label>
-</div>
-<div class="cols">
- <div class="left"><div class="pan">
-  <div class="pan-tools"><button id="l" aria-label="Pan left">◀</button><button id="r" aria-label="Pan right">▶</button><form id="add-form"><input id="new" placeholder="Add a goal"><button id="add-goal" type="submit">Add Goal</button></form></div>
-  <div id="cards"></div>
- </div></div>
+<div id="review-view" class="module-view" hidden>
+ <h2>Goal Graph Review</h2>
+ <p class="relation-help">Build the bigger picture behind your goals. Part 1 goals are copied here so this review can grow independently. Select a goal in the graph to review it here.</p>
+ <div class="bar">
+  <button id="review-next">Next unfinished</button><button id="undo">Undo</button><button id="redo">Redo</button>
+  <button id="review-import">Add Part 1 goals</button>
+  <button id="exp">Export app data</button><label>Import <input type="file" id="imp" accept=".json" style="width:200px"></label>
+ </div>
+ <div class="cols">
+  <div class="left"><div class="pan">
+   <div class="pan-tools"><form id="add-form"><input id="new" placeholder="Add a goal"><button id="add-goal" type="submit">Add Goal</button></form></div>
+   <div id="cards" tabindex="0" aria-label="Goal review cards"></div>
+  </div></div>
+ </div>
 </div>
 </main>
 <div id="graph-resize" role="separator" aria-orientation="vertical" aria-controls="graph-panel" aria-label="Resize goal tree" aria-valuemin="260" aria-valuemax="760" tabindex="0"></div>
 <aside id="graph-panel">
  <div class="tree-toolbar"><h2>Goal Tree</h2><div class="tree-zoom"><button id="tree-reset" aria-label="Show all goals" title="Show all goals" hidden>All</button><button id="zoom-out" aria-label="Zoom out">−</button><button id="zoom-reset" aria-label="Reset zoom">100%</button><button id="zoom-in" aria-label="Zoom in">+</button></div></div>
- <div class="tree-legend"><span><i class="tree-key key-primary"></i>Goal</span><span><i class="tree-key key-personal"></i>Just for me</span><span><i class="tree-key key-action"></i>I know</span><span><i class="tree-key key-unsure"></i>Not sure</span></div>
+ <div class="tree-legend"><span><i class="tree-key key-primary"></i>Goal</span><span><i class="tree-key key-personal"></i>Just for me</span><span><i class="tree-key key-action"></i>Small enough to do</span></div>
  <div id="graph"></div>
 </aside>
 <script>
 const $=s=>document.querySelector(s), KEY='vivere';
-let data={goals:[],links:[]}, history=[],future=[],zoom=1,focusedGoalId=null;
-const normalizeGoalData=state=>{if(Array.isArray(state?.goals))state.goals.forEach(g=>delete g.kind);return state};
-try{data=normalizeGoalData(JSON.parse(localStorage.getItem(KEY)))||data}catch(e){}
+const emptyGraph=()=>({goals:[],links:[]});
+const emptyAchieve=()=>({...emptyGraph(),roots:[],currentRootId:null,currentGoalId:null,sessions:{}});
+const emptyState=()=>({version:2,achieve:emptyAchieve(),tasks:[],review:emptyGraph(),reviewMap:{}});
+const normalizeGraph=graph=>{
+ if(!graph||!Array.isArray(graph.goals)||!Array.isArray(graph.links))return emptyGraph();
+ graph.goals=graph.goals.filter(goal=>goal&&typeof goal.id==='string'&&typeof goal.name==='string');
+ graph.links=graph.links.filter(link=>link&&typeof link.source==='string'&&typeof link.target==='string');
+ graph.goals.forEach(g=>{delete g.kind;delete g.skip_how});
+ return graph;
+};
+const normalizeSessions=sessions=>{
+ const result=sessions&&typeof sessions==='object'?sessions:{};
+ Object.values(result).forEach(session=>{
+  if(!session||typeof session!=='object')return;
+  session.busy=false;session.messages=Array.isArray(session.messages)?session.messages:[];
+  session.seen=Array.isArray(session.seen)?session.seen:[];session.suggestions=Array.isArray(session.suggestions)?session.suggestions:[];
+  session.selected=Array.isArray(session.selected)?session.selected:[];session.reply=typeof session.reply==='string'?session.reply:'';
+ });
+ return result;
+};
+function validateAppState(raw){
+ const validGraph=graph=>graph&&Array.isArray(graph.goals)&&Array.isArray(graph.links)&&
+  graph.goals.every(goal=>goal&&typeof goal.id==='string'&&typeof goal.name==='string')&&
+  graph.links.every(link=>link&&typeof link.source==='string'&&typeof link.target==='string');
+ if(raw&&raw.version===2){
+  if(!validGraph(raw.achieve)||!validGraph(raw.review)||!Array.isArray(raw.tasks)||
+     raw.tasks.some(task=>!task||typeof task.title!=='string'))throw Error('Invalid app backup structure.');
+  return;
+ }
+ if(validGraph(raw))return;
+ throw Error('Unrecognized app data format.');
+}
+function clearLegacyTracking(graph,module,tasks){
+ graph.goals.forEach(goal=>{
+  if(!goal.track&&!goal.repeat)return;
+  const task=tasks.find(item=>(item.sourceRefs||[]).some(ref=>ref.module===module&&ref.goalId===goal.id));
+  if(task)goal.progress=task.done?100:0;
+  delete goal.track;delete goal.repeat;delete goal.done;
+ });
+}
+const legacyTaskKey=name=>String(name||'').toLowerCase().replace(/\s+/g,' ').trim();
+function legacyTasks(graph){
+ const tasks=[],byName=new Map(),children=id=>graph.links.filter(l=>l.effect!=='hurts'&&l.target===id).map(l=>l.source);
+ const period=g=>{const d=new Date();if(g.repeat==='weekly')d.setDate(d.getDate()-(d.getDay()+6)%7);return d.toDateString()};
+ const addLeaf=(g)=>{
+  const key=legacyTaskKey(g.name);if(!key)return;
+  let task=byName.get(key);
+  if(!task){task={id:'legacy-t'+(tasks.length+1),title:g.name,done:g.repeat?g.done===period(g):Number(g.progress)===100,sourceRefs:[]};byName.set(key,task);tasks.push(task)}
+  if(!task.sourceRefs.some(ref=>ref.module==='review'&&ref.goalId===g.id))task.sourceRefs.push({module:'review',goalId:g.id});
+ };
+ const collect=(id,path=new Set())=>{
+  if(path.has(id))return;
+  const next=new Set(path);next.add(id);
+  const g=graph.goals.find(goal=>goal.id===id);if(!g)return;
+  const kids=children(id);
+  if(!kids.length){addLeaf(g);return}
+  kids.forEach(child=>collect(child,next));
+ };
+ graph.goals.filter(g=>g.track).forEach(g=>collect(g.id));
+ return tasks;
+}
+function normalizeAppState(raw){
+ if(raw&&raw.version===2){
+  const state=emptyState();
+  const achieve=raw.achieve&&typeof raw.achieve==='object'?raw.achieve:{},review=raw.review&&typeof raw.review==='object'?raw.review:{};
+  state.achieve=normalizeGraph(achieve);
+  state.achieve.roots=Array.isArray(achieve.roots)?achieve.roots.filter(id=>state.achieve.goals.some(goal=>goal.id===id)):[];
+  state.achieve.currentRootId=state.achieve.roots.includes(achieve.currentRootId)?achieve.currentRootId:null;
+  state.achieve.currentGoalId=state.achieve.goals.some(goal=>goal.id===achieve.currentGoalId)?achieve.currentGoalId:null;
+  state.achieve.sessions=normalizeSessions(achieve.sessions);
+  state.review=normalizeGraph(review);
+  state.review.currentGoalId=state.review.goals.some(goal=>goal.id===review.currentGoalId)?review.currentGoalId:null;
+  state.review.sessions=normalizeSessions(review.sessions);
+  state.reviewMap=raw.reviewMap&&typeof raw.reviewMap==='object'?raw.reviewMap:{};
+  const ids=new Set();
+  state.tasks=Array.isArray(raw.tasks)?raw.tasks.filter(t=>t&&typeof t.title==='string').map((task,index)=>{
+   let id=typeof task.id==='string'&&task.id?task.id:`t${index+1}`,suffix=1;
+   while(ids.has(id))id=`${task.id||'t'+(index+1)}_${suffix++}`;
+   ids.add(id);
+   const sourceRefs=Array.isArray(task.sourceRefs)?task.sourceRefs.filter(ref=>ref&&(ref.module==='achieve'||ref.module==='review')&&typeof ref.goalId==='string'):[];
+   const normalized={...task,id,done:!!task.done,sourceRefs};delete normalized.schedule;return normalized;
+  }):[];
+  clearLegacyTracking(state.achieve,'achieve',state.tasks);
+  clearLegacyTracking(state.review,'review',state.tasks);
+  return state;
+ }
+ if(raw&&Array.isArray(raw.goals)&&Array.isArray(raw.links)){
+  const state=emptyState();
+  state.review=normalizeGraph(raw);
+  state.tasks=legacyTasks(state.review);
+  clearLegacyTracking(state.review,'review',state.tasks);
+  return state;
+ }
+ return emptyState();
+}
+let appState=emptyState(),storageLoadFailed=false,storageErrorReported=false;
+try{
+ const saved=localStorage.getItem(KEY);
+ if(saved!==null){const parsed=JSON.parse(saved);validateAppState(parsed);appState=normalizeAppState(parsed)}
+}catch(e){storageLoadFailed=true;console.error('Could not load saved app data.',e)}
+let data=appState.achieve,history=[],future=[],zoom=1,focusedGoalId=appState.achieve.currentGoalId||null,activeModule='achieve';
+const saveAppState=()=>{
+ if(storageLoadFailed){if(!storageErrorReported){storageErrorReported=true;alert('Saved app data could not be read. Import a valid backup before continuing; changes are not being saved.')};return}
+ try{localStorage.setItem(KEY,JSON.stringify(appState));storageErrorReported=false}
+ catch(e){console.error('Could not save app data.',e);if(!storageErrorReported){storageErrorReported=true;alert('Your changes could not be saved in this browser. Export your app data to avoid losing them.')}}
+};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const get=id=>data.goals.find(g=>g.id===id);
+function decisionGraph(){
+ const goals=[],links=[];
+ const appendGraph=(graph,module,origin)=>{
+  graph.goals.forEach(goal=>goals.push({id:`${module}:${goal.id}`,name:goal.name,origin,is_end:!!goal.is_end}));
+  graph.links.forEach(link=>links.push({source:`${module}:${link.source}`,target:`${module}:${link.target}`,effect:link.effect,weight:link.weight}));
+ };
+ appendGraph(appState.achieve,'achieve','Goal plan');
+ appendGraph(appState.review,'review','Review graph');
+ appState.tasks.forEach(task=>goals.push({id:`task:${task.id}`,name:task.title,origin:'Task',is_end:false}));
+ appState.tasks.forEach(task=>(task.sourceRefs||[]).forEach(ref=>{
+  if((ref.module==='achieve'||ref.module==='review')&&
+     (ref.module==='achieve'?appState.achieve:appState.review).goals.some(goal=>goal.id===ref.goalId))
+   links.push({source:`task:${task.id}`,target:`${ref.module}:${ref.goalId}`,effect:'helps',weight:null});
+ }));
+ return {goals,links};
+}
+const getDecisionGoal=id=>decisionGraph().goals.find(goal=>goal.id===id);
 const helps=()=>data.links.filter(l=>l.effect!=='hurts');
 const parents=id=>helps().filter(l=>l.source===id).map(l=>get(l.target));
 const kids=id=>helps().filter(l=>l.target===id).map(l=>get(l.source));
@@ -128,17 +248,18 @@ const goalProgress=(g,path=new Set())=>{
 };
 function number(){let n=Math.max(0,...data.goals.map(g=>g.num||0));data.goals.forEach(g=>g.num=g.num||++n)}
 const snap=()=>{history.push(JSON.stringify(data));future=[]};
+const restoreData=serialized=>{const restored=JSON.parse(serialized);Object.keys(data).forEach(key=>delete data[key]);Object.assign(data,restored)};
 function editGoal(g){
  const name=prompt('Edit goal',g.name);
  if(!name?.trim()||name.trim()===g.name)return;
  snap();g.name=name.trim();render();
 }
-const undo=()=>{if(!history.length)return;future.push(JSON.stringify(data));data=JSON.parse(history.pop());render()};
-const redo=()=>{if(!future.length)return;history.push(JSON.stringify(data));data=JSON.parse(future.pop());render()};
-function add(text){
+const undo=()=>{if(!history.length)return;future.push(JSON.stringify(data));restoreData(history.pop());render()};
+const redo=()=>{if(!future.length)return;history.push(JSON.stringify(data));restoreData(future.pop());render()};
+function add(text,forceNew=false){
  const t=text.trim(), m=t.match(/^#?(\d+)$/);
- if(m)return data.goals.find(g=>g.num==m[1]);
- let g=data.goals.find(g=>g.name.toLowerCase()===t.toLowerCase());
+ if(m&&!forceNew)return data.goals.find(g=>g.num==m[1]);
+ let g=forceNew?null:data.goals.find(g=>g.name.toLowerCase()===t.toLowerCase());
  if(!g){const n=Math.max(0,...data.goals.map(g=>g.num||0))+1;let id='g'+n;while(get(id))id+='_';
   g={id,num:n,name:t,timeframe:'unknown'};data.goals.push(g)}
  return g;
@@ -146,29 +267,70 @@ function add(text){
 const reaches=(a,b)=>a===b||data.links.filter(l=>l.source===a).some(l=>reaches(l.target,b));
 function link(child,parent){
  if(child.is_end)return `Goal ${child.num} is marked "no reason". Unmark it first.`;
- if(parent.is_action||parent.skip_how)return `Goal ${parent.num} is marked "I know" or "Not sure". Unmark it first.`;
+ if(parent.is_action)return `Goal ${parent.num} is already marked as small enough to do. Unmark it before adding a subgoal.`;
  if(reaches(parent.id,child.id))return 'That would make a loop.';
  if(!data.links.some(l=>l.source===child.id&&l.target===parent.id))data.links.push({source:child.id,target:parent.id,effect:'helps',weight:null});
 }
-const unfinished=g=>(!g.is_end&&!parents(g.id).length)||(!g.is_action&&!g.skip_how&&!kids(g.id).length);
+const unfinished=g=>(!g.is_end&&!parents(g.id).length)||(!g.is_action&&!kids(g.id).length);
 function render(){
- number();try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}
- const box=$('#cards'), x=box.scrollLeft;
+ number();
+ const selected=activeModule==='review'?(data.goals.find(g=>g.id===data.currentGoalId)||data.goals[0]):null;
+ if(selected)data.currentGoalId=selected.id;
+ $('#cards').classList.toggle('review-inspector',activeModule==='review');
+ saveAppState();
+ const box=$('#cards'), x=box.scrollLeft,y=box.scrollTop;
  const rows=(list,g,dir)=>list.map(o=>`<div class="row"><span>${esc(o.name)}</span><div class="row-actions"><button class="row-edit" data-edit-goal="${esc(o.id)}" aria-label="Edit ${esc(o.name)}">✎</button><button class="row-cut" data-cut="${esc(dir?o.id+'|'+g.id:g.id+'|'+o.id)}" aria-label="Remove link to ${esc(o.name)}">×</button></div></div>`).join('');
  const flag=(g,k,label,cls)=>`<button class="${cls} ${g[k]?'sel':''}" data-flag="${k}">${label}</button>`;
- box.innerHTML=data.goals.map(g=>{const p=parents(g.id),c=kids(g.id);return `
- <section class="card ${unfinished(g)?'open':''}" data-id="${esc(g.id)}">
-  ${p.length?'':flag(g,'is_end','Just for me','personal')}
-  <b>Why do you want this?</b><p class="relation-help">What bigger goal would this help you reach?</p>${rows(p,g,false)}${g.is_end?'':'<input data-add="why" placeholder="Add a goal this helps you reach">'}<div class="arrow">⬆</div>
-  <div class="goal ${g.is_end?'personal':g.is_action?'action':g.skip_how?'unsure':unfinished(g)?'primary':''}">${esc(g.name)} <button data-edit aria-label="Edit goal">✎</button><button data-del aria-label="Delete goal">🗑</button></div>
-  <div class="arrow">⬆</div><b>How will you reach this?</b><p class="relation-help">What smaller step could move you toward this goal?</p>${rows(c,g,true)}${g.is_action||g.skip_how?'':'<input data-add="how" placeholder="Add a smaller step">'}
-  ${c.length?'':`${flag(g,'is_action','✓ I know how','know')}${flag(g,'skip_how','? Not sure yet','unsure')}<p class="base-case-note">These mark the end of this branch for now: you know the step, or you are not sure yet.</p>`}
- </section>`}).join('')||'<p>Add your first goal above.</p>';
- box.scrollLeft=x;draw();$('#undo').disabled=!history.length;$('#redo').disabled=!future.length;
+ box.innerHTML=activeModule==='review'?(selected?data.goals.map(g=>{
+  const p=parents(g.id),c=kids(g.id),current=g.id===selected.id;
+  return `<section class="card inspector ${unfinished(g)?'open':''}${current?' current':''}" data-id="${esc(g.id)}"${current?' aria-current="true"':''}>
+   ${p.length?'':flag(g,'is_end','Just for me','personal')}
+   <b>Why this goal?</b><p class="relation-help">What bigger goal would this help you reach?</p>${rows(p,g,false)}${g.is_end?'':'<input data-add="why" placeholder="Add a goal this helps you reach">'}<div class="arrow">⬆</div>
+   <div class="goal ${g.is_end?'personal':g.is_action?'action':unfinished(g)?'primary':''}">${esc(g.name)} <button data-edit aria-label="Edit goal">✎</button><button data-del aria-label="Delete goal">🗑</button></div>
+   <div class="arrow">⬆</div><b>How to reach this goal?</b><p class="relation-help">What smaller step could move you toward this goal?</p>${rows(c,g,true)}${g.is_action?'':'<input data-add="how" placeholder="Add a smaller step">'}
+   ${c.length?'':`${flag(g,'is_action','✓ This step is small enough to do','know')}<p class="base-case-note">If you are unsure what step comes next, use AI alternatives below.</p>`}
+  </section>`;
+ }).join(''):'<p>Add or import a goal, then select it to review its connections.</p>'):'';
+ box.scrollLeft=x;box.scrollTop=y;draw();$('#undo').disabled=!history.length;$('#redo').disabled=!future.length;
+ document.dispatchEvent(new CustomEvent('graphchange',{detail:{module:activeModule}}));
 }
+const scrollToReviewGoal=id=>{
+ const card=[...$('#cards').querySelectorAll('.inspector')].find(item=>item.dataset.id===id);
+ if(card)card.scrollIntoView({behavior:'smooth',block:'nearest',inline:'start'});
+};
+const selectReviewGoal=id=>{
+ if(activeModule!=='review'||!get(id))return;
+ data.currentGoalId=id;focusedGoalId=id;
+ $('#cards').querySelectorAll('.inspector').forEach(card=>{
+  const current=card.dataset.id===id;
+  card.classList.toggle('current',current);
+  if(current)card.setAttribute('aria-current','true');else card.removeAttribute('aria-current');
+ });
+ saveAppState();draw();
+ document.dispatchEvent(new CustomEvent('goalselected',{detail:{module:'review',id}}));
+};
+let reviewScrollTimer;
+$('#cards').addEventListener('scroll',()=>{
+ if(activeModule!=='review')return;
+ clearTimeout(reviewScrollTimer);
+ reviewScrollTimer=setTimeout(()=>{
+  const box=$('#cards'),cards=[...box.querySelectorAll('.inspector')];
+  if(!cards.length)return;
+  const atEnd=box.scrollLeft+box.clientWidth>=box.scrollWidth-2;
+  const left=box.getBoundingClientRect().left;
+  const card=atEnd?cards[cards.length-1]:cards.reduce((closest,item)=>
+   Math.abs(item.getBoundingClientRect().left-left)<Math.abs(closest.getBoundingClientRect().left-left)?item:closest);
+  selectReviewGoal(card.dataset.id);
+ },180);
+});
+$('#cards').addEventListener('wheel',e=>{
+ if(activeModule!=='review'||Math.abs(e.deltaX)>=Math.abs(e.deltaY))return;
+ e.preventDefault();
+ $('#cards').scrollBy({left:e.deltaY});
+},{passive:false});
 function draw(){
  const graph=$('#graph');
- const focused=!document.body.classList.contains('walk')&&get(focusedGoalId);
+ const focused=get(focusedGoalId);
  if(focusedGoalId&&!get(focusedGoalId))focusedGoalId=null;
  $('#tree-reset').hidden=!focusedGoalId;
  let goals=data.goals,levelById=new Map();
@@ -188,6 +350,7 @@ function draw(){
    distance.forEach((d,id)=>levelById.set(id,step*d));
   };
   visit(focusedGoalId,above,-1);visit(focusedGoalId,below,1);
+  if(activeModule==='achieve')data.roots.filter(id=>get(id)&&!levelById.has(id)).forEach(id=>levelById.set(id,0));
   goals=data.goals.filter(g=>levelById.has(g.id));
  }else{
   const memo={},depth=g=>memo[g.id]??=Math.max(-1,...data.links.filter(l=>l.source===g.id).map(l=>depth(get(l.target))))+1;
@@ -230,7 +393,7 @@ function draw(){
  }).join('')+
  goals.map(g=>{
   const p=pos[g.id],lines=wrap(label(g)),firstY=p.y-14-((lines.length-1)*14)/2;
-  const baseClass=g.is_end?'personal':g.is_action?'action':g.skip_how?'unsure':levels.length>1&&levelById.get(g.id)-minLevel===levels.length-1?'primary':'';
+  const baseClass=g.is_end?'personal':g.is_action?'action':levels.length>1&&levelById.get(g.id)-minLevel===levels.length-1?'primary':'';
   const cls=focused&&g.id===focusedGoalId?baseClass+' selected':baseClass;
   const progress=goalProgress(g),barWidth=p.width-72,barX=p.x-barWidth/2,barY=p.y+20,controlY=p.y+p.height/2-14;
   const controls=(action,x,symbol,description)=>`<g class="tree-control" data-tree-action="${action}" data-goal-id="${esc(g.id)}" role="button" tabindex="0" aria-label="${description} ${esc(g.name)}"><circle class="tree-control-circle" cx="${x}" cy="${controlY}" r="8.5"/><text class="tree-control-label" x="${x}" y="${controlY+4}" text-anchor="middle">${symbol}</text></g>`;
@@ -243,20 +406,34 @@ function draw(){
   box.scrollTop=Math.max(0,p.y*zoom-box.clientHeight/2);
  }
 }
-const show=id=>[...document.querySelectorAll('.card')].find(c=>c.dataset.id===id)?.scrollIntoView({inline:'center',block:'nearest'});
+const show=id=>{
+ if(activeModule!=='review'||!get(id))return;
+ const changed=data.currentGoalId!==id||focusedGoalId!==id;
+ data.currentGoalId=id;focusedGoalId=id;
+ if(changed)render();
+ scrollToReviewGoal(id);
+ document.dispatchEvent(new CustomEvent('goalselected',{detail:{module:'review',id}}));
+};
+function rebuildAchieveRoots(){
+ const roots=data.goals.filter(g=>!data.links.some(l=>l.effect!=='hurts'&&l.source===g.id)).map(g=>g.id);
+ data.roots=roots;
+ if(!roots.includes(data.currentRootId))data.currentRootId=roots[0]||null;
+ if(!get(data.currentGoalId))data.currentGoalId=data.currentRootId;
+}
 function changeTreeGoal(action,id){
  const parent=get(id);if(!parent)return;
  if(action==='add'){
   const text=prompt(`Add a subgoal for "${parent.name}"`);
   if(!text?.trim())return;
-  const before=JSON.stringify(data),child=add(text);
-  if(!child){data=JSON.parse(before);alert('No goal has that number.');return}
+  const before=JSON.stringify(data),child=add(text,activeModule==='achieve');
+  if(!child){restoreData(before);alert('No goal has that number.');return}
   const error=link(child,parent);
-  if(error){data=JSON.parse(before);alert(error);return}
+  if(error){restoreData(before);alert(error);return}
   if(JSON.stringify(data)===before)return;
   history.push(before);future=[];focusedGoalId=id;render();show(id);
  }else if(action==='remove'&&confirm(`Remove "${parent.name}" and its links?`)){
   snap();data.goals=data.goals.filter(g=>g.id!==id);data.links=data.links.filter(l=>l.source!==id&&l.target!==id);
+  if(activeModule==='achieve')rebuildAchieveRoots();
   if(focusedGoalId===id)focusedGoalId=null;
   render();
  }
@@ -265,11 +442,11 @@ $('#cards').onkeydown=e=>{
  const i=e.target;if(e.key!=='Enter'||!i.dataset.add||!i.value.trim())return;
  const id=i.closest('.card').dataset.id,redoState=future.slice();snap();const g=get(id),o=add(i.value);
  const err=!o?'No goal has that number.':i.dataset.add==='why'?link(g,o):link(o,g);
- if(err){data=JSON.parse(history.pop());future=redoState;alert(err)}render();show(id);
+ if(err){restoreData(history.pop());future=redoState;alert(err)}render();show(id);
 };
 $('#cards').onclick=e=>{
  const b=e.target.closest('button');if(!b)return;const g=get(b.closest('.card').dataset.id);
- if(b.dataset.flag){snap();const k=b.dataset.flag,on=!g[k];if(k!=='is_end')g.is_action=g.skip_how=false;g[k]=on}
+ if(b.dataset.flag){snap();const k=b.dataset.flag,on=!g[k];if(k==='is_action')g.is_action=false;g[k]=on}
  else if(b.dataset.cut){snap();const [s,t]=b.dataset.cut.split('|');data.links=data.links.filter(l=>!(l.source===s&&l.target===t))}
  else if(b.dataset.editGoal){editGoal(get(b.dataset.editGoal));return}
  else if('edit' in b.dataset){editGoal(g);return}
@@ -281,9 +458,15 @@ $('#graph').addEventListener('click',e=>{
  const control=e.target.closest('[data-tree-action]');
  if(control){e.preventDefault();e.stopImmediatePropagation();changeTreeGoal(control.dataset.treeAction,control.dataset.goalId);return}
  const g=e.target.closest('[data-go]');
- if(g&&!document.body.classList.contains('walk')){
+ if(g&&(activeModule==='achieve'||activeModule==='review')){
   focusedGoalId=focusedGoalId===g.dataset.go?null:g.dataset.go;
-  render();if(focusedGoalId)show(focusedGoalId);
+   if(focusedGoalId){
+    if(activeModule==='achieve')appState.achieve.currentGoalId=focusedGoalId;
+    if(activeModule==='review')appState.review.currentGoalId=focusedGoalId;
+   }
+   render();
+  if(activeModule==='review')scrollToReviewGoal(data.currentGoalId);
+  document.dispatchEvent(new CustomEvent('goalselected',{detail:{module:activeModule,id:focusedGoalId}}));
  }
 });
 $('#graph').addEventListener('keydown',e=>{
@@ -291,14 +474,13 @@ $('#graph').addEventListener('keydown',e=>{
  if(control&&(e.key==='Enter'||e.key===' ')){e.preventDefault();e.stopPropagation();control.dispatchEvent(new MouseEvent('click',{bubbles:true}))}
 });
 $('#tree-reset').onclick=()=>{focusedGoalId=null;render()};
-$('#next').onclick=()=>{const g=data.goals.find(unfinished);g?show(g.id):alert('All goals are complete.')};
+$('#review-next').onclick=()=>{if(activeModule!=='review')return;const g=data.goals.find(unfinished);g?show(g.id):alert('All goals are complete.')};
 $('#undo').onclick=undo;$('#redo').onclick=redo;
 document.addEventListener('keydown',e=>{
  if(!(e.ctrlKey||e.metaKey))return;
  if(e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo()}
  else if(e.key.toLowerCase()==='y'){e.preventDefault();redo()}
 });
-$('#l').onclick=()=>$('#cards').scrollBy(-300,0);$('#r').onclick=()=>$('#cards').scrollBy(300,0);
 const drawZoom=()=>{$('#zoom-reset').textContent=Math.round(zoom*100)+'%';const svg=$('#graph svg');if(svg){svg.style.width=`${svg.viewBox.baseVal.width*zoom}px`;svg.style.height=`${svg.viewBox.baseVal.height*zoom}px`}};
 function zoomAt(next,clientX,clientY){
  const box=$('#graph'),rect=box.getBoundingClientRect(),old=zoom;
@@ -364,7 +546,65 @@ window.addEventListener('resize',()=>{
 const initialBounds=widthBounds();
 resizeHandle.setAttribute('aria-valuemax',initialBounds.max);
 resizeHandle.setAttribute('aria-valuenow',Math.round(graphPanel.getBoundingClientRect().width));
-$('#exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='goals.json';a.click()};
-$('#imp').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!d.goals||!d.links)throw 0;snap();data=normalizeGoalData(d);render()}catch(x){alert('That is not a goals.json file.')}e.target.value=''};
+function importAchieveGoals(silent=false){
+ const source=appState.achieve,target=appState.review,map=appState.reviewMap;
+ let added=0;const newSourceIds=new Set();
+ source.goals.forEach(goal=>{
+  let mappedId=map[goal.id];
+  if(!mappedId||!target.goals.some(g=>g.id===mappedId)){
+   let id='p1_'+goal.id,serial=1;
+   while(target.goals.some(g=>g.id===id))id='p1_'+goal.id+'_'+serial++;
+   const num=Math.max(0,...target.goals.map(g=>g.num||0))+1;
+   target.goals.push({id,num,name:goal.name,timeframe:goal.timeframe||'unknown',is_end:false,is_action:false});
+   map[goal.id]=id;newSourceIds.add(goal.id);added++;
+  }
+ });
+ source.links.forEach(link=>{
+  const child=map[link.source],parent=map[link.target];
+  if(!child||!parent||(!newSourceIds.has(link.source)&&!newSourceIds.has(link.target)))return;
+  if(!target.links.some(l=>l.source===child&&l.target===parent))target.links.push({source:child,target:parent,effect:'helps',weight:null});
+ });
+ data=target;
+ if(added){render();if(!silent)alert(`Added ${added} new goal${added===1?'':'s'} to the separate review graph.`)}
+ else{saveAppState();if(!silent)alert('There are no new Part 1 goals to add.')}
+}
+$('#review-import').onclick=()=>importAchieveGoals();
+$('#exp').onclick=()=>{
+ if(storageLoadFailed){alert('App data could not be read, so there is nothing safe to export. Import a valid backup first.');return}
+ const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(appState,null,2)],{type:'application/json'}));
+ a.href=url;a.download='vivere.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),0);
+};
+$('#imp').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;
+ try{
+  const parsed=JSON.parse(await file.text());validateAppState(parsed);
+  const imported=normalizeAppState(parsed);
+  appState=imported;storageLoadFailed=false;storageErrorReported=false;data=activeModule==='review'?appState.review:appState.achieve;
+  focusedGoalId=activeModule==='review'?appState.review.currentGoalId:appState.achieve.currentGoalId;
+  history=[];future=[];render();alert('App data imported.');
+ }catch(error){console.error('Could not import app data.',error);alert('That is not a valid app data JSON file.')}
+ e.target.value='';
+};
+function showModule(module){
+ activeModule=module;
+ if(module==='achieve'){data=appState.achieve;focusedGoalId=appState.achieve.currentGoalId||null}
+ else if(module==='review'){data=appState.review;focusedGoalId=appState.review.currentGoalId||null}
+ if(module==='achieve'||module==='review'){history=[];future=[];render()}
+ document.querySelectorAll('.module-view').forEach(view=>{view.hidden=view.id!==({achieve:'achieve-view',tasks:'tasks-view',review:'review-view',decide:'decide'}[module])});
+ document.querySelectorAll('nav [data-module]').forEach(tab=>tab.classList.toggle('on',tab.dataset.module===module));
+ const graphVisible=module==='achieve'||module==='review';
+ $('#graph-panel h2').textContent=module==='achieve'?'Goal Plan':'Review Graph';
+ document.querySelectorAll('.tree-legend span').forEach((item,index)=>{item.hidden=module==='achieve'&&index>0});
+ $('#graph-panel').hidden=!graphVisible;resizeHandle.hidden=!graphVisible;
+ if(module==='review'){
+  importAchieveGoals(true);
+  if(data.currentGoalId)scrollToReviewGoal(data.currentGoalId);
+ }
+ document.dispatchEvent(new CustomEvent('modulechange',{detail:{module}}));
+}
+document.querySelectorAll('nav [data-module]').forEach(tab=>tab.addEventListener('click',()=>showModule(tab.dataset.module)));
+window.showModule=showModule;
+window.renderGraph=render;
+window.setGraphFocus=id=>{if(get(id)){focusedGoalId=id;render();show(id)}};
 render();
 </script></body></html>

@@ -1,118 +1,265 @@
-// Graph Walkthrough. decide.js relies on: main, tasks, tabs, open.
-const main=$('main'), tasks=document.createElement('div');
-tasks.id='tasks-view';tasks.hidden=true;main.append(tasks);
-const views=[...main.children].filter(e=>e!==tasks), tabs=document.querySelectorAll('nav p');
-tabs[2].textContent='Graph Walkthrough';
-document.head.insertAdjacentHTML('beforeend',`<style>
-body.walk #graph-panel{width:var(--tree-width,48vw)}
-body.walk .tree-node{opacity:.35}body.walk .tree-node.near{opacity:1}
-body.walk .tree-node.focus{stroke:#fff;stroke-width:4}
-body.walk .tree-node.ghost{opacity:1;fill:#14192b;stroke:#c9d2ff;stroke-dasharray:6 4}
-body.walk .tree-node.ghost.picked{fill:#3d4eaa;stroke-dasharray:none}
-.w-log p{padding:8px 11px;border-radius:10px;background:#ffffff0d;margin:6px 0}.w-log p.me{background:#3d4eaa;margin-left:40px}
-.w-line{display:flex;gap:8px;margin:8px 0}
-@media(max-width:680px){body.walk #graph-panel{width:100%}}
-</style>`);
-let walking=false,queue=[],pos=0,memo={},oldZoom=1;
-const current=()=>walking?get(queue[pos]):null;
-const stateOf=id=>memo[id]??={ideas:null,picked:new Set(),chat:[],seen:[],busy:false,error:''};
-const eligible=g=>!g.is_end&&!g.is_action;
-function buildQueue(){
- const d={},depth=g=>d[g.id]??=Math.max(-1,...helps().filter(l=>l.source===g.id).map(l=>depth(get(l.target))))+1;
- return data.goals.filter(eligible).sort((a,b)=>depth(a)-depth(b)).map(g=>g.id);
-}
-function open(on,id){
- if(on&&!walking){oldZoom=zoom;queue=buildQueue();pos=0}
- if(!on&&walking)zoom=oldZoom;
- walking=on;document.body.classList.toggle('walk',on);
- views.forEach(v=>v.style.display=on?'none':'');tasks.hidden=!on;
- tabs[0].classList.toggle('on',!on);tabs[2].classList.toggle('on',on);
- if(on){if(queue.includes(id))pos=queue.indexOf(id);visit()}else draw();
-}
-function visit(){
- while(queue.length&&!get(queue[pos])){queue.splice(pos,1);pos=Math.min(pos,queue.length-1)}
- panel();draw();
- const g=current();if(g&&!stateOf(g.id).ideas)ask(g.id,'');
-}
-function panel(){
- const g=current();
- if(!g){tasks.innerHTML='<h2>Graph Walkthrough</h2><p>No goals to walk through. Add goals that aren’t marked “Just for me” or “I know”.</p>';return}
- const s=stateOf(g.id),typed=tasks.querySelector('#w-chat')?.value||'';
- tasks.innerHTML=`<h2>Graph Walkthrough</h2><div class="guided-progress">Goal ${pos+1} of ${queue.length}</div>
- <div class="guided-controls"><button data-a="prev"${pos?'':' disabled'}>← Previous</button><button data-a="next"${pos<queue.length-1?'':' disabled'}>Next goal →</button></div>
- <section class="suggestion-card"><b>${esc(g.name)}</b>${g.skip_how?' <small>(Not sure yet)</small>':''}
- <p class="relation-help">Current steps: ${kids(g.id).map(k=>esc(k.name)).join(', ')||'none yet'}</p>
- ${(s.ideas||[]).map((t,i)=>`<label class="suggested-goal"><input type="checkbox" data-pick="${i}" style="width:auto"${s.picked.has(t)?' checked':''}> ${esc(t)}</label>`).join('')}
- ${s.busy?'<p role="status">Thinking…</p>':''}${s.error?`<p role="alert">${esc(s.error)}</p>`:''}
- <div class="w-line"><button data-a="add">Add selected</button><button data-a="more"${s.busy?' disabled':''}>New ideas</button></div>
- <div class="w-line"><input id="w-own" placeholder="Or write your own step"><button data-a="own">Add</button></div></section>
- <section class="suggestion-card"><b>Chat about this goal</b><div class="w-log" aria-live="polite">${s.chat.map(m=>`<p class="${m.role==='user'?'me':''}">${esc(m.text)}</p>`).join('')}</div>
- <div class="w-line"><input id="w-chat" placeholder="Ask or tell me something"><button data-a="send"${s.busy?' disabled':''}>Send</button></div></section>`;
- tasks.querySelector('#w-chat').value=typed;
-}
-async function askAI(body){
- let r;
- try{r=await fetch('/api/walk',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(60000)})}
- catch(e){throw Error(e.name==='TimeoutError'?'The AI took more than 60 seconds.':'Can’t reach the server. Is server.py running?')}
- if(r.status===404)throw Error('The server is out of date. Stop it and run server.py again.');
- const out=await r.json();if(!r.ok)throw Error('AI error: '+out.error);
- return out;
-}
-async function ask(id,message){
- const s=stateOf(id);if(s.busy)return;
- s.busy=true;s.error='';if(message)s.chat.push({role:'user',text:message});panel();
- try{
-  const out=await askAI({goal_id:id,chat:s.chat.slice(-10),already_suggested:s.seen,links:data.links,
-   goals:data.goals.map(g=>({id:g.id,name:g.name,not_sure:!!g.skip_how,is_action:!!g.is_action,is_end:!!g.is_end}))});
-  if(message||!out.subgoals.length)s.chat.push({role:'ai',text:out.reply});
-  if(out.subgoals.length){s.ideas=out.subgoals;s.picked.clear();s.seen.push(...out.subgoals)}
-  s.ideas??=[];
- }catch(e){s.error=e.message+' Press New ideas or Send to try again.'}
- s.busy=false;if(current()?.id===id){panel();draw()}
-}
-function addSteps(g,names){
- let failed='';
- names.forEach(n=>{snap();g.skip_how=g.is_action=false;const c=add(n),err=c?link(c,g):'No goal has that number.';
-  if(err){data=JSON.parse(history.pop());g=get(g.id);failed=err}});
- const s=stateOf(g.id);s.ideas=(s.ideas||[]).filter(t=>!names.includes(t));s.picked.clear();s.error=failed;
- render();panel();
-}
-tasks.onclick=e=>{
- const a=e.target.closest('button')?.dataset.a,g=current();if(!a||!g)return;
- const s=stateOf(g.id),own=tasks.querySelector('#w-own').value.trim(),text=tasks.querySelector('#w-chat').value.trim();
- if(a==='prev'||a==='next'){pos+=a==='next'?1:-1;tasks.querySelector('#w-chat').value='';visit()}
- else if(a==='add'&&s.picked.size)addSteps(g,[...s.picked]);
- else if(a==='own'&&own)addSteps(g,[own]);
- else if(a==='more')ask(g.id,'');
- else if(a==='send'&&text&&!s.busy){tasks.querySelector('#w-chat').value='';ask(g.id,text)}
-};
-tasks.onkeydown=e=>{if(e.key==='Enter'&&e.target.id?.startsWith('w-'))tasks.querySelector(`[data-a="${e.target.id==='w-own'?'own':'send'}"]`).click()};
-function toggle(i){const s=stateOf(current().id),t=s.ideas[i];s.picked.has(t)?s.picked.delete(t):s.picked.add(t);panel();draw()}
-tasks.onchange=e=>{if(e.target.dataset.pick)toggle(+e.target.dataset.pick)};
+const achieveView=document.createElement('div');
+achieveView.id='achieve-view';
+achieveView.className='module-view';
+achieveView.hidden=true;
+$('main').append(achieveView);
 
-// Tree: show ideas as ghost goals, dim the rest and centre on the current goal.
-const plainDraw=draw;
-draw=function(){
- const g=current();if(!g)return plainDraw();
- const s=stateOf(g.id),ideas=s.ideas||[],real=data;
- data={...real,goals:[...real.goals,...ideas.map((name,i)=>({id:'ghost'+i,name,ghost:true}))],
-  links:[...real.links,...ideas.map((_,i)=>({source:'ghost'+i,target:g.id,effect:'helps'}))]};
- zoom=1.1;plainDraw();data=real;
- const near=new Set([g.id,...parents(g.id).map(x=>x.id),...kids(g.id).map(x=>x.id)]);
- document.querySelectorAll('#graph [data-go]').forEach(n=>{
-  const id=n.dataset.go,r=n.querySelector('rect'),ghost=id.startsWith('ghost');
-  if(near.has(id))r.classList.add('near');
-  if(ghost){r.classList.add('ghost');if(s.picked.has(ideas[+id.slice(5)]))r.classList.add('picked')}
-  if(id===g.id){r.classList.add('focus');const box=$('#graph');
-   box.scrollLeft=(+r.getAttribute('x')+ +r.getAttribute('width')/2)*zoom-box.clientWidth/2;
-   box.scrollTop=+r.getAttribute('y')*zoom-box.clientHeight/3}
- });
+document.head.insertAdjacentHTML('beforeend',`<style>
+#achieve-view h2,#review-assistant h3{margin:0}
+.achieve-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.achieve-form,.achieve-row{display:flex;gap:8px;margin:12px 0}
+.achieve-form input,.achieve-row input{flex:1;min-width:0}
+.achieve-history{margin:12px 0}
+.achieve-history details,.achieve-card,.review-assistant{background:linear-gradient(145deg,#ffffff12,#ffffff05);border:1px solid #ffffff20;border-radius:14px;padding:13px;margin:9px 0}
+.achieve-history summary{cursor:pointer;font-weight:bold}
+.achieve-current{margin:14px 0 8px;color:#bac6ff;font-size:13px}
+.achieve-card h3{margin:0 0 8px;font-size:18px}
+.achieve-conversation{max-height:190px;overflow:auto;margin:8px 0}
+.achieve-conversation p{padding:8px 10px;border-radius:9px;background:#ffffff0b;margin:6px 0}
+.achieve-conversation p.user{background:#3d4eaa;margin-left:28px}
+.achieve-ideas label{display:block;padding:8px 10px;margin:6px 0;border:1px solid #ffffff1c;border-radius:9px;background:#ffffff0b}
+.achieve-ideas input{width:auto;accent-color:#607cff}
+.achieve-notice{min-height:18px;color:#aebeff;font-size:13px}
+.review-assistant{margin-top:14px}
+.review-assistant .relation-help{margin:8px 0}
+@media(max-width:680px){.achieve-heading{align-items:flex-start;flex-direction:column}}
+</style>`);
+
+const achieveState=()=>appState.achieve;
+const currentGoal=()=>get(achieveState().currentGoalId);
+const threadFor=id=>{
+ const sessions=achieveState().sessions;
+ return sessions[id]??=( {messages:[],seen:[],suggestions:[],selected:[],reply:'',busy:false,error:''} );
 };
-$('#graph').onclick=e=>{const n=e.target.closest('[data-go]');if(!n)return;const id=n.dataset.go;
- if(!walking)return show(id);
- if(id.startsWith('ghost'))toggle(+id.slice(5));
- else if(queue.includes(id)){pos=queue.indexOf(id);visit()}};
-$('#graph').onkeydown=e=>{const n=e.target.closest('[data-go]');if(n&&(e.key==='Enter'||e.key===' ')){e.preventDefault();n.dispatchEvent(new MouseEvent('click',{bubbles:true}))}};
-tabs[0].onclick=()=>open(false);tabs[2].onclick=()=>open(true);
-tabs[0].style.cursor=tabs[2].style.cursor='pointer';tabs[2].style.opacity=1;
-render();
+function rootFor(id){
+ const graph=achieveState(),seen=new Set();
+ while(id&&!seen.has(id)){
+  seen.add(id);
+  const parent=graph.links.find(link=>link.effect!=='hurts'&&link.source===id);
+  if(!parent)return id;
+  id=parent.target;
+ }
+ return id;
+}
+function setCurrentGoal(id){
+ const graph=achieveState();
+ if(!get(id))return;
+ graph.currentGoalId=id;graph.currentRootId=rootFor(id);
+ saveAppState();renderAchieve();
+}
+function renderAchieve(){
+ const graph=achieveState();
+ graph.roots=graph.roots.filter(id=>graph.goals.some(goal=>goal.id===id));
+ if(!graph.currentRootId||!graph.roots.includes(graph.currentRootId))graph.currentRootId=graph.roots[0]||null;
+ if(!get(graph.currentGoalId))graph.currentGoalId=graph.currentRootId;
+ const roots=graph.roots.map(get).filter(Boolean),activeRoot=get(graph.currentRootId),goal=currentGoal();
+ const thread=goal?threadFor(goal.id):null;
+ const lastResponse=id=>{
+  const replies=[],visit=goalId=>{
+   const reply=threadFor(goalId).reply;if(reply)replies.push(reply);
+   kids(goalId).filter(Boolean).forEach(child=>visit(child.id));
+  };
+  visit(id);return replies.slice(-3).join(' ');
+ };
+ const historyMarkup=roots.filter(root=>root.id!==graph.currentRootId).map(root=>`<details><summary>${esc(root.name)}</summary><p class="relation-help">${esc(lastResponse(root.id)||'No AI notes yet.')}</p><button data-root="${esc(root.id)}">Focus this goal</button></details>`).join('');
+ const currentMarkup=goal?`<section class="achieve-card">
+  <h3>Working on: ${esc(goal.name)}</h3>
+  <p class="relation-help">Select a node in the tree to ask about that step.</p>
+  <div class="achieve-conversation" aria-live="polite">${thread.messages.slice(-8).map(message=>`<p class="${message.role==='user'?'user':''}">${esc(message.text)}</p>`).join('')}</div>
+  <form id="achieve-ask-form" class="achieve-row"><input id="achieve-request" placeholder="Ask about this goal or add a constraint" aria-label="Question or constraint"><button type="submit"${thread.busy?' disabled':''}>Ask for a plan</button></form>
+  <div class="achieve-row"><button data-action="more"${thread.busy?' disabled':''}>Generate more ideas</button><button data-action="turn-task">Turn leaf actions into tasks</button></div>
+  ${thread.busy?'<p role="status">Thinking…</p>':''}${thread.error?`<p role="alert">${esc(thread.error)}</p>`:''}
+  <div class="achieve-ideas">${thread.suggestions.map((idea,index)=>`<label><input type="checkbox" data-idea="${index}"${thread.selected.includes(index)?' checked':''}> ${esc(idea)}</label>`).join('')}</div>
+  ${thread.suggestions.length?`<div class="achieve-row"><button data-action="add-selected">Add selected subgoals</button><button data-action="dismiss">Dismiss ideas</button></div>`:''}
+  <form id="achieve-manual-form" class="achieve-row"><input id="achieve-manual" placeholder="Add a subgoal yourself" aria-label="Manual subgoal"><button type="submit">Add subgoal</button></form>
+  <p class="achieve-notice" role="status">${esc(achieveView.dataset.notice||'')}</p>
+ </section>`:'<p class="empty-tree">Add a goal above to begin.</p>';
+ achieveView.innerHTML=`<div class="achieve-heading"><h2>How to Achieve a Goal?</h2>${roots.length?'<button data-action="new-root">+ Add another goal</button>':''}</div>
+ <p class="relation-help">Start with an outcome, then build smaller steps. AI ideas are optional: choose which ones belong in your tree.</p>
+ <form id="achieve-root-form" class="achieve-form"${roots.length?' hidden':''}><input id="achieve-root-input" placeholder="What goal do you want to achieve?" aria-label="Goal to achieve"><button type="submit">${roots.length?'Add goal':'Start goal'}</button></form>
+ ${roots.length?`<div class="achieve-history"><b>Your goal paths</b>${historyMarkup}</div>`:''}
+ <p class="achieve-current">Current goal path: <b>${esc(activeRoot?.name||'')}</b></p>
+ ${currentMarkup}`;
+}
+async function requestIdeas(id,request=''){
+ const thread=threadFor(id);if(thread.busy)return;
+ thread.busy=true;thread.error='';thread.notice='';
+ if(request)thread.messages.push({role:'user',text:request});
+ saveAppState();renderAchieve();
+ try{
+  const response=await fetch('/api/walk',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({mode:'achieve',goal_id:id,request,chat:thread.messages.slice(-10),
+    already_suggested:[...thread.seen,...appState.tasks.map(task=>task.title),...appState.review.goals.map(goal=>goal.name)],
+    links:achieveState().links,goals:achieveState().goals.map(goal=>({id:goal.id,name:goal.name}))}),
+   signal:AbortSignal.timeout(60000)});
+  if(response.status===404)throw Error('The server is out of date. Restart server.py and try again.');
+  const result=await response.json();if(!response.ok)throw Error(result.error||`The server returned ${response.status}.`);
+  thread.reply=result.reply;thread.messages.push({role:'ai',text:result.reply});
+  thread.suggestions=result.subgoals;thread.selected=[];
+  thread.seen.push(...result.subgoals);
+ }catch(error){
+  thread.error=error.name==='TimeoutError'?'The AI took more than 60 seconds. Try again.':error.message;
+ }finally{
+  thread.busy=false;saveAppState();renderAchieve();
+ }
+}
+function addSubgoals(parentId,names){
+ const before=JSON.stringify(data),parent=get(parentId);
+ if(!parent)return false;
+ snap();
+ parent.is_action=false;
+ for(const name of names){
+  const child=add(name,true),error=child?link(child,parent):'Could not create that subgoal.';
+  if(error){history.pop();restoreData(before);alert(error);return false}
+ }
+ render();window.setGraphFocus(parentId);renderAchieve();
+ return true;
+}
+function taskLeaves(rootId){
+ const leaves=[],visited=new Set();
+ const visit=id=>{
+  if(visited.has(id))return;visited.add(id);
+  const children=kids(id).filter(Boolean);
+  if(!children.length){const goal=get(id);if(goal)leaves.push(goal);return}
+  children.forEach(child=>visit(child.id));
+ };
+ visit(rootId);return leaves;
+}
+achieveView.addEventListener('submit',event=>{
+ event.preventDefault();
+ if(event.target.id==='achieve-root-form'){
+  const input=achieveView.querySelector('#achieve-root-input'),name=input.value.trim();if(!name)return;
+  snap();const goal=add(name,true);const graph=achieveState();
+  graph.roots.push(goal.id);graph.currentRootId=goal.id;graph.currentGoalId=goal.id;
+  input.value='';render();window.setGraphFocus(goal.id);renderAchieve();
+ }else if(event.target.id==='achieve-ask-form'){
+  const input=achieveView.querySelector('#achieve-request'),request=input.value.trim(),goal=currentGoal();if(!goal)return;
+  input.value='';requestIdeas(goal.id,request);
+ }else if(event.target.id==='achieve-manual-form'){
+  const input=achieveView.querySelector('#achieve-manual'),name=input.value.trim(),goal=currentGoal();if(!name||!goal)return;
+  input.value='';addSubgoals(goal.id,[name]);
+ }
+});
+achieveView.addEventListener('change',event=>{
+ const input=event.target.closest('[data-idea]');if(!input)return;
+ const thread=threadFor(achieveState().currentGoalId),index=+input.dataset.idea;
+ thread.selected=input.checked?[...new Set([...thread.selected,index])]:thread.selected.filter(item=>item!==index);
+ saveAppState();
+});
+achieveView.addEventListener('click',event=>{
+ const button=event.target.closest('button[data-action],button[data-root]');if(!button)return;
+ const action=button.dataset.action,graph=achieveState(),goal=currentGoal();
+ if(button.dataset.root){graph.currentRootId=button.dataset.root;graph.currentGoalId=button.dataset.root;saveAppState();window.setGraphFocus(button.dataset.root);renderAchieve()}
+ else if(action==='new-root'){
+  const form=achieveView.querySelector('#achieve-root-form');form.hidden=false;form.querySelector('input').focus();
+ }
+ else if(action==='more'&&goal)requestIdeas(goal.id,'');
+ else if(action==='dismiss'&&goal){const thread=threadFor(goal.id);thread.suggestions=[];thread.selected=[];saveAppState();renderAchieve()}
+ else if(action==='add-selected'&&goal){
+  const thread=threadFor(goal.id),names=thread.suggestions.filter((_,index)=>thread.selected.includes(index));
+  if(!names.length){achieveView.dataset.notice='Select at least one idea to add.';renderAchieve();return}
+  if(!addSubgoals(goal.id,names))return;
+  thread.suggestions=thread.suggestions.filter((_,index)=>!thread.selected.includes(index));thread.selected=[];saveAppState();renderAchieve();
+ }
+ else if(action==='turn-task'&&graph.currentRootId){
+  const leaves=taskLeaves(graph.currentRootId),root=get(graph.currentRootId);
+  leaves.forEach(leaf=>window.addTask(leaf.name,[{module:'achieve',goalId:leaf.id}]));
+  achieveView.dataset.notice=`Sent ${leaves.length} leaf action${leaves.length===1?'':'s'} from "${root.name}" to Tasks. Matching task names were combined.`;
+   saveAppState();window.renderGraph();renderAchieve();
+ }
+});
+document.addEventListener('goalselected',event=>{
+ if(event.detail.module==='achieve'&&event.detail.id)setCurrentGoal(event.detail.id);
+});
+document.addEventListener('graphchange',event=>{if(event.detail.module==='achieve')renderAchieve()});
+document.addEventListener('modulechange',event=>{if(event.detail.module==='achieve')renderAchieve()});
+
+const reviewAssistant=document.createElement('section');
+reviewAssistant.id='review-assistant';
+reviewAssistant.className='review-assistant';
+$('#review-view').append(reviewAssistant);
+const reviewThreadFor=id=>{
+ const sessions=appState.review.sessions??=( {});
+ return sessions[id]??=( {messages:[],seen:[],suggestions:[],selected:[],reply:'',busy:false,error:''} );
+};
+function renderReviewAssistant(){
+ const graph=appState.review;
+ const goals=graph.goals||[];
+ let selected=goals.find(goal=>goal.id===graph.currentGoalId)||goals[0];
+ if(selected&&!graph.currentGoalId)graph.currentGoalId=selected.id;
+ if(!selected){reviewAssistant.innerHTML='<h3>Explore alternatives</h3><p class="relation-help">Add or import a goal to ask for alternative steps.</p>';return}
+ const thread=reviewThreadFor(selected.id);
+ reviewAssistant.innerHTML=`<h3>Explore alternatives with AI</h3>
+  <p class="relation-help">These ideas are added beneath the selected review goal only when you choose them.</p>
+  <div class="achieve-row"><label for="review-ai-goal">Goal</label><select id="review-ai-goal">${goals.map(goal=>`<option value="${esc(goal.id)}"${goal.id===selected.id?' selected':''}>${esc(goal.name)}</option>`).join('')}</select></div>
+  <div class="achieve-conversation" aria-live="polite">${thread.messages.slice(-6).map(message=>`<p class="${message.role==='user'?'user':''}">${esc(message.text)}</p>`).join('')}</div>
+  <form id="review-ai-form" class="achieve-row"><input id="review-ai-request" placeholder="Ask for a different route or alternative"><button type="submit"${thread.busy?' disabled':''}>Suggest alternatives</button></form>
+  <div class="achieve-row"><button data-review-action="more"${thread.busy?' disabled':''}>Generate more</button></div>
+  ${thread.busy?'<p role="status">Thinking…</p>':''}${thread.error?`<p role="alert">${esc(thread.error)}</p>`:''}
+  <div class="achieve-ideas">${thread.suggestions.map((idea,index)=>`<label><input type="checkbox" data-review-idea="${index}"${thread.selected.includes(index)?' checked':''}> ${esc(idea)}</label>`).join('')}</div>
+  ${thread.suggestions.length?`<div class="achieve-row"><button data-review-action="add">Add selected steps</button><button data-review-action="dismiss">Dismiss ideas</button></div>`:''}`;
+}
+async function requestReviewIdeas(id,request=''){
+ const thread=reviewThreadFor(id);if(thread.busy)return;
+ thread.busy=true;thread.error='';
+ if(request)thread.messages.push({role:'user',text:request});
+ saveAppState();renderReviewAssistant();
+ try{
+  const response=await fetch('/api/walk',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({mode:'review',goal_id:id,request,chat:thread.messages.slice(-10),
+    already_suggested:[...thread.seen,...appState.tasks.map(task=>task.title),...appState.achieve.goals.map(goal=>goal.name)],
+    links:appState.review.links,goals:appState.review.goals.map(goal=>({id:goal.id,name:goal.name}))}),
+   signal:AbortSignal.timeout(60000)});
+  if(response.status===404)throw Error('The server is out of date. Restart server.py and try again.');
+  const result=await response.json();if(!response.ok)throw Error(result.error||`The server returned ${response.status}.`);
+  thread.reply=result.reply;thread.messages.push({role:'ai',text:result.reply});
+  thread.suggestions=result.subgoals;thread.selected=[];thread.seen.push(...result.subgoals);
+ }catch(error){thread.error=error.name==='TimeoutError'?'The AI took more than 60 seconds. Try again.':error.message}
+ finally{thread.busy=false;saveAppState();renderReviewAssistant()}
+}
+function addReviewSuggestions(id,names){
+ const before=JSON.stringify(data),parent=get(id);if(!parent)return false;
+ snap();
+ parent.is_action=false;
+ for(const name of names){
+  const child=add(name),error=child?link(child,parent):'Could not create that subgoal.';
+  if(error){restoreData(before);history.pop();alert(error);return false}
+ }
+ render();renderReviewAssistant();
+ return true;
+}
+reviewAssistant.addEventListener('submit',event=>{
+ if(event.target.id!=='review-ai-form')return;
+ event.preventDefault();
+ const id=appState.review.currentGoalId,input=reviewAssistant.querySelector('#review-ai-request'),request=input.value.trim();
+ if(!id)return;input.value='';requestReviewIdeas(id,request);
+});
+reviewAssistant.addEventListener('change',event=>{
+ const select=event.target.closest('#review-ai-goal');
+ if(select){appState.review.currentGoalId=select.value;saveAppState();window.setGraphFocus(select.value);renderReviewAssistant();return}
+ const input=event.target.closest('[data-review-idea]');if(!input)return;
+ const thread=reviewThreadFor(appState.review.currentGoalId),index=+input.dataset.reviewIdea;
+ thread.selected=input.checked?[...new Set([...thread.selected,index])]:thread.selected.filter(item=>item!==index);
+ saveAppState();
+});
+reviewAssistant.addEventListener('click',event=>{
+ const action=event.target.closest('[data-review-action]')?.dataset.reviewAction;
+ const id=appState.review.currentGoalId;if(!action||!id)return;
+ const thread=reviewThreadFor(id);
+ if(action==='more')requestReviewIdeas(id,'');
+ else if(action==='dismiss'){thread.suggestions=[];thread.selected=[];saveAppState();renderReviewAssistant()}
+ else if(action==='add'){
+  const names=thread.suggestions.filter((_,index)=>thread.selected.includes(index));
+  if(!names.length){thread.error='Select at least one idea to add.';renderReviewAssistant();return}
+  if(!addReviewSuggestions(id,names))return;
+  thread.suggestions=thread.suggestions.filter((_,index)=>!thread.selected.includes(index));
+  thread.selected=[];saveAppState();renderReviewAssistant();
+ }
+});
+document.addEventListener('goalselected',event=>{
+ if(event.detail.module==='review'&&event.detail.id){appState.review.currentGoalId=event.detail.id;saveAppState();renderReviewAssistant()}
+});
+document.addEventListener('graphchange',event=>{if(event.detail.module==='review')renderReviewAssistant()});
+document.addEventListener('modulechange',event=>{if(event.detail.module==='review')renderReviewAssistant()});
+renderAchieve();
+showModule('achieve');

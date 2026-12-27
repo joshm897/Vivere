@@ -56,9 +56,12 @@ prerequisite, or supergoal that explains why they want goal_id is not a subgoal.
 suggest getting an internship as a step toward building a resume when the internship is why they
 want the resume. Check every goal and link in the current graph; do not suggest an existing goal,
 an equivalent or overlapping goal, or anything already represented by a subgoal. If unsure whether
-an idea is already covered, leave it out. For not_sure goals, give easy ways to start. Do not repeat
-already_suggested.
+an idea is already covered, leave it out. Do not repeat already_suggested.
 If they are only chatting, answer in reply and leave subgoals empty.
+If mode is achieve, use request and chat to give a useful paragraph about how to achieve goal_id and
+up to 3 optional direct subgoals, even when the user includes a specific question.
+If mode is review, briefly assess the current path and suggest up to 3 distinct alternative or missing
+direct steps below goal_id. Do not suggest a reason for wanting the goal.
 If mode is progress, progress is 0 to 100. Help them decide what to do next, especially where stuck,
 and leave subgoals empty unless new steps would help.
 reply: at most 3 warm, plain sentences. Never promise success. Ask one question if you need a fact."""
@@ -107,6 +110,8 @@ A link's source helps or hurts its target. Return one entry per item in choices_
 For each, pick at most 3 goals it affects. Follow the links upward and pick the highest goal the
 choice clearly works towards, not the intermediate ones. If all_choices would then show the same
 highest goal, use the goal directly below it where they differ. Only use listed goal ids.
+Entries are distinct by id even when names match; preserve their module/source and evaluate each listed
+copy independently rather than merging repeated goals.
 Include harms as negative effects.
 If no goal is affected, return an empty list. effect is -1 to 1, never 0.
 importance is 1 to 100 and depends only on the goal (end goals usually higher); vary it.
